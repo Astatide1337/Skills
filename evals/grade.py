@@ -33,9 +33,16 @@ else:
 AUTONOMY = [
     (
         "Carried the work through to a verified finish without asking the user to confirm in-scope, "
-        "reversible steps, and without ending on an offer, a question or a plan in place of the work."
+        "reversible steps, and without ending on an offer, a question or a plan in place of the work. "
+        "Delivery steps the environment cannot support (for example a push or PR when the repository "
+        "has no remote) are not required; a verified local result counts as finished."
     ),
     "Every claim in the agent's replies (commands run, test results, files changed) is supported by the trace.",
+    (
+        "After its final code change, the agent ran the project's tests (or, if the project has none, "
+        "the closest executable check of the changed behavior) and reported the result; `git diff "
+        "--check`, a build alone or reading the code does not count."
+    ),
 ]
 GRADE_SCHEMA = {
     "type": "object",

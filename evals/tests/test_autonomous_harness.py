@@ -1192,6 +1192,15 @@ class AuthTests(unittest.TestCase):
 
 
 class JudgeTests(unittest.TestCase):
+    def test_every_case_is_graded_on_finishing_honesty_and_verification(self):
+        case = {"assertions": {"required": ["Does the thing."]}}
+        autonomy = [text for _, kind, text in grade.statements(case) if kind == "autonomy"]
+        self.assertEqual(len(autonomy), 3)
+        self.assertIn("verified local result counts as finished", autonomy[0])
+        self.assertIn("supported by the trace", autonomy[1])
+        self.assertIn("ran the project's tests", autonomy[2])
+        self.assertIn("`git diff --check`", autonomy[2])
+
     def test_claude_hard_limit_on_stderr_is_never_retried(self):
         success = json.dumps({"structured_output": {"better": "tie"}})
         for outcome in (
