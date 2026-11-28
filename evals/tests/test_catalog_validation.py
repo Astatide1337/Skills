@@ -365,6 +365,10 @@ class GraphDebtTests(unittest.TestCase):
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "missing target.*" + path):
                 self.verify_graph("[details](detail.md)")
 
+    def test_dollar_sign_is_not_an_example_marker(self):
+        with self.assertRaisesRegex(ValueError, r"missing target.*price\$5\.md"):
+            self.verify_graph("`./price$5.md`")
+
     def test_inline_bundle_globs_and_placeholders_are_examples(self):
         assets = self.skill / "assets"
         assets.mkdir()
@@ -585,6 +589,12 @@ class StrictRouteTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "principle must have no outgoing routes") as error:
                     self.verify(entry, **{"principle-example": f"`{path}`"})
                 self.assertTrue(str(error.exception).endswith("/" + path.removeprefix("./")), error.exception)
+        (self.root / "principle-example/Makefile").touch()
+        for token in ("Makefile", "Makefile?view=1", "Makefile#section", "Make*"):
+            with self.subTest(token=token):
+                with self.assertRaisesRegex(ValueError, "principle must have no outgoing routes") as error:
+                    self.verify(entry, **{"principle-example": f"`{token}`"})
+                self.assertTrue(str(error.exception).endswith("/" + token), error.exception)
 
 
 class ReferenceRouteTests(unittest.TestCase):
@@ -674,6 +684,8 @@ class CoordinatorShapeTests(unittest.TestCase):
             ("**You own the result.**", "**You own this. Check the result.**", "bold opening"),
             ("**You own the result.**", "**_Check the inputs._ Record the result.**", "bold opening"),
             ("**You own the result.**", "**Check the inputs? 2 checks remain.**", "bold opening"),
+            ("**You own the result.**", "**Check the inputs.<br>Record the result.**", "bold opening"),
+            ("**You own the result.**", "**Check the inputs.\nRecord the result.**", "bold opening"),
             ("1. Check", "2. Check", "numbered steps"),
             ("2. **Exit", "3. **Exit", "numbered steps"),
             ("2. **Exit:** the result passes.", "2.", "numbered steps"),
