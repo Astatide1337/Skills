@@ -140,7 +140,7 @@ def condense(run: Path, budget: int = 120_000) -> tuple[str, set[str]]:
     ):
         items.append(f"=== turn {trace.stem.split('-')[1]} ===")
         started: set[str] = set()
-        for line in trace.read_text().splitlines():
+        for line in harness.jsonl_lines(trace.read_text()):
             event = harness.parse_event(line)
             for kind, text in codex_transcript(event, started):
                 if kind == "CALL":
@@ -324,7 +324,7 @@ def judge_once(
         raise
     if harness.hard_usage_limit(proc.stderr):
         raise harness.InfraError("Claude usage limit reached")
-    lines = proc.stdout.strip().splitlines()
+    lines = harness.jsonl_lines(proc.stdout.strip())
     result = json.loads(lines[-1]) if lines and lines[-1].startswith("{") else {}
     if proc.returncode or result.get("is_error") or not result.get("structured_output"):
         detail = result.get("result") or (proc.stdout + proc.stderr)[-1500:]

@@ -376,6 +376,32 @@ class RunTests(unittest.TestCase):
                     self.execute(stdout, stderr=stderr)
                 self.assertEqual(self.args.guard.stop_reason is not None, stopped)
 
+    def test_only_failure_records_count_as_diagnostics(self):
+        reply = json.dumps(
+            {
+                "type": "item.completed",
+                "item": dict(
+                    REPLY["item"], text="Done.\u2029The README says login required."
+                ),
+            },
+            ensure_ascii=False,
+        )
+        cut_reply = (
+            '{"type":"item.completed","item":{"text":"The README says login required'
+        )
+        cut_error = '{"type":"error","message":"401 Unauthorized'
+        for stdout, expected in (
+            (reply, None),
+            (cut_reply, None),
+            (cut_error, "login"),
+            ("401", "login"),
+        ):
+            with self.subTest(stdout=stdout[:30]):
+                failure = run.codex_failure(run.codex_diagnostics(stdout, "")[1])
+                self.assertEqual(failure and failure[0], expected)
+        events = run.codex_events(reply, "", self.args.codex_home)
+        self.assertEqual(events[0]["type"], "item.completed")
+
     def test_latest_window_stops_next_run_at_either_threshold(self):
         def event(**windows):
             return {

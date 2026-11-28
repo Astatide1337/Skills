@@ -442,6 +442,12 @@ def is_infra(event: dict) -> bool:
     return bool(event.get("api_error") or event.get("api_error_status"))
 
 
+def jsonl_lines(text: str) -> list[str]:
+    """JSONL records are LF-delimited; str.splitlines() would also split inside a
+    JSON string at Unicode separators such as U+2028/U+2029."""
+    return text.split("\n")
+
+
 def parse_event(line: str | bytes) -> dict:
     """One stream-json event; a line cut off by a timeout kill is skipped."""
     try:
@@ -608,10 +614,16 @@ def codex_diagnostics(stdout: str, stderr: str) -> tuple[list[dict], list[str]]:
     """Parsed events plus the text that can report a failure (never agent replies)."""
     events = []
     diagnostics = [stderr]
-    for line in stdout.splitlines():
+    for line in jsonl_lines(stdout):
         event = parse_event(line)
         if not event:
-            diagnostics.append(line)  # A timeout may leave an incomplete error event.
+            # A timeout may cut off the last record. Keep plain text and partial
+            # error records as diagnostics, never a partial agent reply.
+            partial_json = line.lstrip().startswith("{")
+            if not partial_json or re.search(
+                r'"type"\s*:\s*"(?:error|turn\.failed)"', line
+            ):
+                diagnostics.append(line)
         elif event.get("type") in ("error", "turn.failed"):
             diagnostics.append((event.get("error") or event).get("message", ""))
         events.append(event)
@@ -705,7 +717,7 @@ def record_turn(
             args.guard.stop()
             raise InfraError("Claude usage limit reached")
         results = []
-        for line in stdout.splitlines():
+        for line in jsonl_lines(stdout):
             event = parse_event(line)
             session = event.get("session_id", session)
             if event.get("type") == "rate_limit_event":
