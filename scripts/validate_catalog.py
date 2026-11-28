@@ -13,7 +13,6 @@ import sys
 from collections import Counter
 from collections.abc import Hashable, Iterator
 from dataclasses import dataclass
-from glob import escape as glob_escape
 from pathlib import Path
 from typing import Literal, NoReturn
 from urllib.parse import unquote
@@ -294,32 +293,23 @@ def skill_links(skill_dir: Path, body: str) -> SkillGraph:
         targets = set()
         for raw, kind in destinations(markdown):
             inline_code = kind == "code"
+            if leaf and inline_code:
+                # Exact rule: a principle is plain prose and names no files.
+                fail(f"{path}: principle must not contain inline code: `{raw}`")
             if raw.startswith("skill:"):
                 graph.routes.setdefault(path, set()).add(raw.removeprefix("skill:"))
                 continue
             if raw.startswith("//") or URI_SCHEME.match(raw):
                 continue
             path_text = raw if inline_code else re.split(r"[?#]", raw, maxsplit=1)[0]
-            if not path_text or (inline_code and not leaf and re.search(r"[*?\[<>{}]", path_text)):
+            if not path_text or (inline_code and re.search(r"[*?\[<>{}]", path_text)):
                 continue
             local = unquote(path_text)
-            names_file = False
-            if leaf and inline_code:
-                # A leaf names no files: a query, fragment or glob on a real file
-                # (Makefile?view=1, Make*) still refers to that file.
-                stem = re.split(r"[?#*\[]", local, maxsplit=1)[0]
-                names_file = bool(stem) and any(
-                    (base / stem).exists()
-                    or any((base / stem).parent.glob(glob_escape((base / stem).name) + "*"))
-                    for base in (path.parent, owner)
-                )
             local_path = Path(local)
             candidate = path.parent / local_path
             if inline_code:
                 explicit = local.startswith(("./", "../")) or (
                     local_path.is_absolute() and bool(local_path.suffix)
-                ) or (
-                    leaf and ("/" in local or bool(local_path.suffix) or names_file)
                 )
                 prefix = local.split("/", 1)[0]
                 in_local_dir = bool(prefix) and "/" in local and (path.parent / prefix).is_dir()
@@ -525,21 +515,14 @@ def validate_playbook(path: Path) -> None:
     opening_block = blocks[1]
     opening, end = opening_block.map
     children = tokens[tokens.index(opening_block) + 1].children or []
-    outer = [(token.type, token.markup) for token in children
-             if token.level == 0 and (token.type != "text" or token.content)]
-    # Rendered text: breaks (including a <br> tag) separate words like whitespace.
-    sentence = "".join(
-        " " if token.type in ("softbreak", "hardbreak")
-        or (token.type == "html_inline" and re.fullmatch(r"<br\s*/?>", token.content, re.IGNORECASE))
-        else token.content
-        for token in children
-        if token.type in ("text", "code_inline", "local_autolink", "softbreak", "hardbreak",
-                          "html_inline")
-    )
-    after_punctuation = re.findall(r"[.!?]\s+(?=(\S))", sentence)
-    if (end != opening + 1 or outer != [("strong_open", "**"), ("strong_close", "**")]
-            or len(sentence) < 2 or not sentence.endswith((".", "!", "?"))
-            or any(start.isupper() or start.isdigit() for start in after_punctuation)):
+    # Exact rule: one source line holding one bold span of plain text (no emphasis,
+    # HTML, code or breaks), at most 160 characters, ending in . ! or ?, with no
+    # sentence boundary (. ! ? then whitespace then an uppercase letter or digit).
+    shape = [token.type for token in children if token.type != "text" or token.content]
+    sentence = "".join(token.content for token in children if token.type == "text")
+    if (end != opening + 1 or shape != ["strong_open", "text", "strong_close"]
+            or not 2 <= len(sentence) <= 160 or not sentence.endswith((".", "!", "?"))
+            or re.search(r"[.!?]\s+[A-Z0-9]", sentence)):
         fail(f"{path}: playbook needs one bold opening sentence")
     for number, step in enumerate(
         (token for token in tokens if token.type == "list_item_open" and token.level == 1), 1,

@@ -578,24 +578,21 @@ class StrictRouteTests(unittest.TestCase):
         agents = self.root / "principle-example/agents"
         agents.mkdir()
         (agents / "openai.yaml").touch()
-        for route in ("`skill:follow-instructions`", "[self](./SKILL.md#leaf)"):
-            with self.subTest(route=route), self.assertRaisesRegex(ValueError, "principle must have no outgoing"):
-                self.verify(entry, **{"principle-example": route})
-        for path in (
-            "./SKILL.md", "./SKILL.md?view=1", "agents/openai.yaml?view=1", "./x*.md",
-            "./SKILL.md#leaf", "./<name>.md", "./{name}.md",
-        ):
-            with self.subTest(path=path):
-                with self.assertRaisesRegex(ValueError, "principle must have no outgoing routes") as error:
-                    self.verify(entry, **{"principle-example": f"`{path}`"})
-                self.assertTrue(str(error.exception).endswith("/" + path.removeprefix("./")), error.exception)
+        with self.assertRaisesRegex(ValueError, "principle must have no outgoing"):
+            self.verify(entry, **{"principle-example": "[self](./SKILL.md#leaf)"})
+        # Exact rule: a principle contains no inline code at all, so any path-like
+        # token (decorated, globbed or bare) is rejected without guessing.
         (self.root / "principle-example/Makefile").touch()
-        for token in ("Makefile", "Makefile?view=1", "Makefile#section", "Make*"):
-            with self.subTest(token=token):
-                with self.assertRaisesRegex(ValueError, "principle must have no outgoing routes") as error:
+        for token in (
+            "skill:follow-instructions", "./SKILL.md", "./SKILL.md?view=1",
+            "agents/openai.yaml?view=1", "./x*.md", "./SKILL.md#leaf", "./<name>.md",
+            "./{name}.md", "Makefile", "Makefile?view=1", "Makefile#section", "Make*",
+            "Make", "Make*z", "[M]akefile", "../absent?view", "./" + "x" * 256 + "?view",
+        ):
+            with self.subTest(token=token[:40]):
+                with self.assertRaisesRegex(ValueError, "principle must not contain inline code") as error:
                     self.verify(entry, **{"principle-example": f"`{token}`"})
-                self.assertTrue(str(error.exception).endswith("/" + token), error.exception)
-
+                self.assertTrue(str(error.exception).endswith(f"`{token}`"), error.exception)
 
 class ReferenceRouteTests(unittest.TestCase):
     def validate_routes(self, root):
@@ -686,6 +683,10 @@ class CoordinatorShapeTests(unittest.TestCase):
             ("**You own the result.**", "**Check the inputs? 2 checks remain.**", "bold opening"),
             ("**You own the result.**", "**Check the inputs.<br>Record the result.**", "bold opening"),
             ("**You own the result.**", "**Check the inputs.\nRecord the result.**", "bold opening"),
+            ("**You own the result.**", "**Check the\ninputs.**", "bold opening"),
+            ("**You own the result.**", "**Check the inputs. <em>Record</em> the result.**", "bold opening"),
+            ("**You own the result.**", "**You own *the result.***", "bold opening"),
+            ("**You own the result.**", "**You own " + "x" * 150 + " result.**", "bold opening"),
             ("1. Check", "2. Check", "numbered steps"),
             ("2. **Exit", "3. **Exit", "numbered steps"),
             ("2. **Exit:** the result passes.", "2.", "numbered steps"),
@@ -704,7 +705,7 @@ class CoordinatorShapeTests(unittest.TestCase):
                 validate_playbook(self.path)
 
     def test_playbook_allows_dotted_tokens_and_trailing_blank_lines(self):
-        for opening in ("You own version 1.2 of the result.", "You own the U.S. release.", "You own *the result.*"):
+        for opening in ("You own version 1.2 of the result.", "You own the U.S. release."):
             with self.subTest(opening=opening):
                 self.path.write_text(self.PLAYBOOK.replace("You own the result.", opening) + "\n \t\n")
                 validate_playbook(self.path)
