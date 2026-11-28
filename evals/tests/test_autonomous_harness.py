@@ -327,6 +327,27 @@ class RunTests(unittest.TestCase):
         with self.assertRaisesRegex(run.InfraError, "skipped: Codex eval login"):
             run.run_one(self.case, "none", None, 2, self.args)
 
+    def test_failed_copy_out_puts_no_turn_output_in_messages(self):
+        self.args.agent = "codex"
+        marker = "unread-refreshed-token"
+
+        @contextmanager
+        def copy_out_overflows(*args, **kwargs):
+            yield
+            raise run.InfraError("Codex auth copy-out exceeds 64 KiB")
+
+        with (
+            patch.object(run, "codex_auth", side_effect=copy_out_overflows),
+            self.assertRaisesRegex(run.InfraError, "usage limit reached") as raised,
+        ):
+            self.execute(CODEX_SUCCESS, stderr=f"{WORKSPACE_LIMITS[0]} {marker}")
+        self.assertNotIn(marker, str(raised.exception))
+        self.assertNotIn(marker, self.args.guard.stop_reason)
+        with self.assertRaisesRegex(run.InfraError, "skipped") as skipped:
+            run.run_one(self.case, "none", None, 2, self.args)
+        self.assertNotIn(marker, str(skipped.exception))
+        self.assertEqual(list(self.out.glob("*")), [])
+
     def test_latest_window_stops_next_run_at_either_threshold(self):
         def event(**windows):
             return {

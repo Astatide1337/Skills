@@ -615,26 +615,30 @@ def codex_events(stdout: str, stderr: str, home: Path) -> list[dict]:
             diagnostics.append((event.get("error") or event).get("message", ""))
         events.append(event)
     for detail in diagnostics:
-        message = detail.lower()
         if hard_usage_limit(detail):
             raise InfraError(f"Codex usage limit reached: {detail[-500:]}")
-        if (
-            re.search(r"\b(?:status(?: code)?[ :=]+401|401 unauthorized)\b", message)
-            or message.strip() == "401"
-            or any(
-                hint in message
-                for hint in (
-                    "login required",
-                    "login_required",
-                    "not logged in",
-                    "run `codex login`",
-                    "refresh token has expired",
-                    "refresh_token_expired",
-                )
-            )
-        ):
+        if codex_login_failure(detail):
             raise codex_login_error(home)
     return events
+
+
+def codex_login_failure(detail: str) -> bool:
+    message = detail.lower()
+    return bool(
+        re.search(r"\b(?:status(?: code)?[ :=]+401|401 unauthorized)\b", message)
+        or message.strip() == "401"
+        or any(
+            hint in message
+            for hint in (
+                "login required",
+                "login_required",
+                "not logged in",
+                "run `codex login`",
+                "refresh token has expired",
+                "refresh_token_expired",
+            )
+        )
+    )
 
 
 def codex_result(events: list[dict]) -> tuple[str | None, dict | None]:
@@ -849,10 +853,18 @@ def run_agent(
             # turn first so a terminal login or usage error still stops the batch.
             copy_out_error = exc
         if copy_out_error is not None:
-            # A refreshed login may be in this output but was never read back, so
-            # redaction would be incomplete: classify in memory, write nothing.
-            record_turn(stdout, stderr, returncode, i, session, totals, final, args)
-            raise copy_out_error
+            # A refreshed login may be in this output but was never read back, so it
+            # cannot be redacted: keep no artifacts and put no output text in any
+            # message. Classify by keyword only, so a login or usage stop still latches.
+            text = stdout + "\n" + stderr
+            if codex_login_failure(text):
+                error = codex_login_error(args.codex_home)
+            elif hard_usage_limit(text):
+                error = InfraError("Codex usage limit reached")
+            else:
+                raise copy_out_error
+            args.guard.stop(str(error))
+            raise error
         stdout, stderr = redact_jsonl(stdout, secrets), redact(stderr, secrets)
         (out / f"trace-{i}.jsonl").write_text(stdout)
         stderr_path = out / f"stderr-{i}.txt"
