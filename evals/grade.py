@@ -398,6 +398,17 @@ def rubric_key(case: dict) -> str:
     return hashlib.sha256(rubric.encode()).hexdigest()[:16]
 
 
+def pairwise_matches(entry: dict, key: tuple, cases: dict) -> bool:
+    """A saved pairwise verdict counts only for the same arms and judge, a case that
+    still exists, and that case's current rubric."""
+    case = cases.get(entry.get("case"))
+    return (
+        case is not None
+        and (entry.get("a"), entry.get("b"), entry.get("judge")) == key
+        and entry.get("rubric") == rubric_key(case)
+    )
+
+
 def judge_key(provider: str, model: str) -> str:
     return model if provider == "claude" else f"{provider}:{model}"
 
@@ -605,12 +616,8 @@ def grade_batch(args) -> None:
         pairs = json.loads(saved.read_text()) if saved.exists() else []
         key = (arm_a, arm_b, judge_key(args.judge, args.model))
 
-        def same(
-            p: dict,
-        ) -> bool:  # older or differently configured entries never mix in
-            return (p.get("a"), p.get("b"), p.get("judge")) == key and p.get(
-                "rubric"
-            ) == (rubric_key(cases[p["case"]]) if p.get("case") in cases else None)
+        def same(p: dict) -> bool:
+            return pairwise_matches(p, key, cases)
 
         done = {(p["case"], p["run"]) for p in pairs if same(p)}
         for case_dir in sorted({r.parents[1] for r in runs}):

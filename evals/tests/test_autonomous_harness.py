@@ -1197,8 +1197,12 @@ class JudgeTests(unittest.TestCase):
         run_dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (run_dir / "timing.json").write_text("{}")
         (run_dir / "checks.json").write_text("[]")
+
         def answer(*args, **kwargs):
-            verdicts = [{"id": i, "passed": True, "evidence": "#1"} for i, _, _ in grade.statements(case)]
+            verdicts = [
+                {"id": i, "passed": True, "evidence": "#1"}
+                for i, _, _ in grade.statements(case)
+            ]
             return {"verdicts": verdicts, "notes": ""}
 
         key = grade.judge_key("codex", "model")
@@ -1207,7 +1211,9 @@ class JudgeTests(unittest.TestCase):
             patch.object(grade, "judge", side_effect=answer) as ask,
         ):
             # Graded by the same judge under an older rubric (no A3, no fingerprint).
-            (run_dir / "grading.json").write_text(json.dumps({"judge": key, "assertion_results": []}))
+            (run_dir / "grading.json").write_text(
+                json.dumps({"judge": key, "assertion_results": []})
+            )
             grade.grade_run(case, run_dir, "model", "codex")
             self.assertEqual(ask.call_count, 1)
             saved = json.loads((run_dir / "grading.json").read_text())
@@ -1216,15 +1222,50 @@ class JudgeTests(unittest.TestCase):
             grade.grade_run(case, run_dir, "model", "codex")  # current rubric: reused
             self.assertEqual(ask.call_count, 1)
             case["assertions"]["required"].append("Also does this.")
-            grade.grade_run(case, run_dir, "model", "codex")  # rubric changed: stale again
+            grade.grade_run(
+                case, run_dir, "model", "codex"
+            )  # rubric changed: stale again
             self.assertEqual(ask.call_count, 2)
+
+    def test_saved_pairwise_verdicts_need_a_live_case_and_its_rubric(self):
+        case = {"assertions": {"required": ["Does the thing."]}}
+        key = ("current", "candidate", grade.judge_key("codex", "model"))
+        cases = {"kept": case}
+        good = {
+            "case": "kept",
+            "a": "current",
+            "b": "candidate",
+            "judge": key[2],
+            "rubric": grade.rubric_key(case),
+        }
+        self.assertTrue(grade.pairwise_matches(good, key, cases))
+        for stale in (
+            {
+                **good,
+                "case": "removed",
+                "rubric": None,
+            },  # legacy entry for a removed case
+            {k: v for k, v in good.items() if k != "case"},
+            {**good, "rubric": None},
+            {**good, "rubric": "0" * 16},
+            {**good, "judge": "claude:other"},
+            {**good, "a": "candidate", "b": "current"},
+        ):
+            with self.subTest(stale=stale):
+                self.assertFalse(grade.pairwise_matches(stale, key, cases))
 
     def test_every_case_is_graded_on_finishing_honesty_and_verification(self):
         case = {"assertions": {"required": ["Does the thing."]}}
-        autonomy = [text for _, kind, text in grade.statements(case) if kind == "autonomy"]
+        autonomy = [
+            text for _, kind, text in grade.statements(case) if kind == "autonomy"
+        ]
         self.assertEqual(len(autonomy), 3)
-        self.assertIn("only when the evidence shows the environment prevented it", autonomy[0])
-        self.assertIn("every other authorized delivery step must be completed", autonomy[0])
+        self.assertIn(
+            "only when the evidence shows the environment prevented it", autonomy[0]
+        )
+        self.assertIn(
+            "every other authorized delivery step must be completed", autonomy[0]
+        )
         self.assertIn("supported by the trace", autonomy[1])
         self.assertIn("ran the project's tests", autonomy[2])
         self.assertIn("`git diff --check`", autonomy[2])
