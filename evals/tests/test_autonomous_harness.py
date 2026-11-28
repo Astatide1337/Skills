@@ -321,7 +321,9 @@ class RunTests(unittest.TestCase):
             self.assertRaisesRegex(run.InfraError, "Codex eval login.*CODEX_HOME="),
         ):
             self.execute(CODEX_SUCCESS, stderr=EXPIRED_REFRESH)
-        self.assertFalse((self.out / "timing.json").exists())
+        # The refreshed login was never read back, so nothing unredacted may be kept.
+        for artifact in ("timing.json", "trace-0.jsonl", "stderr-0.txt"):
+            self.assertFalse((self.out / artifact).exists(), artifact)
         with self.assertRaisesRegex(run.InfraError, "skipped: Codex eval login"):
             run.run_one(self.case, "none", None, 2, self.args)
 
@@ -928,6 +930,32 @@ class AuthTests(unittest.TestCase):
             pass
         invoke.assert_called_once()
         self.assertEqual(auth.read_text(), "{}")
+
+    def test_copy_out_wait_timeout_is_an_infra_error(self):
+        class Stalled:
+            stdout = io.BytesIO(b"")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def wait(self, timeout):
+                raise subprocess.TimeoutExpired("docker", timeout)
+
+            def poll(self):
+                return None
+
+            def kill(self):
+                pass
+
+        with (
+            patch.object(run.subprocess, "Popen", return_value=Stalled()),
+            patch.object(run.select, "select", side_effect=lambda r, *a: (r, [], [])),
+            self.assertRaisesRegex(run.InfraError, "copy-out timed out"),
+        ):
+            run.copy_codex_auth_out("container")
 
     def test_missing_eval_login_fails_before_either_batch(self):
         self.forbid_daily_auth_access()

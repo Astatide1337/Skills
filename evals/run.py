@@ -317,7 +317,11 @@ def copy_codex_auth_out(name: str) -> bytes:
                 updated.extend(chunk)
             if len(updated) > MAX_CODEX_AUTH_BYTES:
                 raise InfraError("Codex auth copy-out exceeds 64 KiB")
-            if proc.wait(timeout=max(0, deadline - time.monotonic())):
+            try:
+                failed = proc.wait(timeout=max(0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                raise InfraError("Codex auth copy-out timed out") from None
+            if failed:
                 raise InfraError("Codex auth transfer failed")
         finally:
             if proc.poll() is None:
@@ -844,6 +848,11 @@ def run_agent(
             # Saving the refreshed login failed after the turn ran: classify the
             # turn first so a terminal login or usage error still stops the batch.
             copy_out_error = exc
+        if copy_out_error is not None:
+            # A refreshed login may be in this output but was never read back, so
+            # redaction would be incomplete: classify in memory, write nothing.
+            record_turn(stdout, stderr, returncode, i, session, totals, final, args)
+            raise copy_out_error
         stdout, stderr = redact_jsonl(stdout, secrets), redact(stderr, secrets)
         (out / f"trace-{i}.jsonl").write_text(stdout)
         stderr_path = out / f"stderr-{i}.txt"
@@ -854,8 +863,6 @@ def run_agent(
         session = record_turn(
             stdout, stderr, returncode, i, session, totals, final, args
         )
-        if copy_out_error is not None:
-            raise copy_out_error
         if totals["timed_out"]:
             break
     (out / "final.md").write_text(redact("\n\n".join(final), secrets))
