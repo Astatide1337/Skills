@@ -19,6 +19,7 @@ from scripts.validate_catalog import (
     validate_coordinator,
     validate_description,
     validate_graph_debt,
+    validate_leaf_markdown,
     validate_playbook,
     validate_reference_routes,
     validate_skill,
@@ -593,6 +594,35 @@ class StrictRouteTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "principle must not contain inline code") as error:
                     self.verify(entry, **{"principle-example": f"`{token}`"})
                 self.assertTrue(str(error.exception).endswith(f"`{token}`"), error.exception)
+
+    def test_leaf_markdown_rule_is_checked_on_every_token(self):
+        path = Path("principle-example/SKILL.md")
+        for markdown in (
+            "Plain prose with [web](https://example.org/x) and [anchor](#leaf).",
+            "<https://example.org/auto> keeps an external autolink.",
+        ):
+            with self.subTest(markdown=markdown):
+                validate_leaf_markdown(path, markdown)
+        for markdown, message in (
+            ("Use `two words` here.", "inline code"),
+            ("Use `` a ` tick `` here.", "inline code"),
+            ("![`one`](https://example.org/i)", "inline code"),
+            ("```md\nexample\n```", "inline code"),
+            ("    indented code", "inline code"),
+            ("[next](?view=1)", "outgoing routes"),
+            ("![preview](?view=1)", "outgoing routes"),
+            ("[here]()", "outgoing routes"),
+            ("[anchor](#)", "outgoing routes"),
+            ("[route](skill:other)", "outgoing routes"),
+            ("<./detail.md>", "outgoing routes"),
+        ):
+            with self.subTest(markdown=markdown), self.assertRaisesRegex(
+                ValueError, "principle must (not contain|have no) " + message
+            ):
+                validate_leaf_markdown(path, markdown)
+        with self.assertRaisesRegex(ValueError, "principle must not contain inline code"):
+            self.verify("[worker](worker.md) `skill:principle-example`",
+                        **{"principle-example": "Use `two words` here."})
 
 class ReferenceRouteTests(unittest.TestCase):
     def validate_routes(self, root):

@@ -276,6 +276,29 @@ class SkillGraph:
     routes: dict[Path, set[str]]
 
 
+LEAF_DESTINATION = re.compile(r"(?:https?://\S+|#\S+)\Z")
+
+
+def validate_leaf_markdown(path: Path, markdown: str) -> None:
+    """Exact rule: a principle is plain prose. It has no code (spans or blocks,
+    anywhere, including image alt text) and links only to external http(s) URLs
+    or non-empty same-page anchors."""
+
+    def walk(tokens) -> None:
+        for token in tokens:
+            if token.type in ("code_inline", "code_block", "fence"):
+                fail(f"{path}: principle must not contain inline code: `{token.content}`")
+            if token.type in ("link_open", "image", "local_autolink"):
+                destination = (token.attrGet("href") if token.type == "link_open"
+                               else token.attrGet("src") if token.type == "image"
+                               else token.content)
+                if not LEAF_DESTINATION.match(destination or ""):
+                    fail(f"{path}: principle must have no outgoing routes: {destination!r}")
+            walk(token.children or ())
+
+    walk(MARKDOWN.parse(markdown))
+
+
 def skill_links(skill_dir: Path, body: str) -> SkillGraph:
     owner = skill_dir.resolve()
     leaf = skill_dir.name.startswith("principle-")
@@ -290,12 +313,11 @@ def skill_links(skill_dir: Path, body: str) -> SkillGraph:
         if path.suffix != ".md" or not path.is_file():
             continue
         markdown = body if path == entry else path.read_text(encoding="utf-8")
+        if leaf:
+            validate_leaf_markdown(path, markdown)
         targets = set()
         for raw, kind in destinations(markdown):
             inline_code = kind == "code"
-            if leaf and inline_code:
-                # Exact rule: a principle is plain prose and names no files.
-                fail(f"{path}: principle must not contain inline code: `{raw}`")
             if raw.startswith("skill:"):
                 graph.routes.setdefault(path, set()).add(raw.removeprefix("skill:"))
                 continue
