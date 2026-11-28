@@ -348,6 +348,34 @@ class RunTests(unittest.TestCase):
         self.assertNotIn(marker, str(skipped.exception))
         self.assertEqual(list(self.out.glob("*")), [])
 
+    def test_failed_copy_out_classifies_like_the_normal_path(self):
+        self.args.agent = "codex"
+
+        @contextmanager
+        def copy_out_overflows(*args, **kwargs):
+            yield
+            raise run.InfraError("Codex auth copy-out exceeds 64 KiB")
+
+        reply = jsonl(
+            THREAD,
+            {
+                "type": "item.completed",
+                "item": dict(REPLY["item"], text="The README says login required."),
+            },
+        )
+        for stdout, stderr, expected, stopped in (
+            (jsonl(THREAD), "401", "Codex eval login", True),
+            (reply, "", "copy-out exceeds 64 KiB", False),
+        ):
+            with self.subTest(stderr=stderr, stopped=stopped):
+                self.args.guard = run.UsageGuard(0.6, 0.8)
+                with (
+                    patch.object(run, "codex_auth", side_effect=copy_out_overflows),
+                    self.assertRaisesRegex(run.InfraError, expected),
+                ):
+                    self.execute(stdout, stderr=stderr)
+                self.assertEqual(self.args.guard.stop_reason is not None, stopped)
+
     def test_latest_window_stops_next_run_at_either_threshold(self):
         def event(**windows):
             return {

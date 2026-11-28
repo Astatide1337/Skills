@@ -604,7 +604,8 @@ def hard_usage_limit(detail: str) -> bool:
     )
 
 
-def codex_events(stdout: str, stderr: str, home: Path) -> list[dict]:
+def codex_diagnostics(stdout: str, stderr: str) -> tuple[list[dict], list[str]]:
+    """Parsed events plus the text that can report a failure (never agent replies)."""
     events = []
     diagnostics = [stderr]
     for line in stdout.splitlines():
@@ -614,11 +615,26 @@ def codex_events(stdout: str, stderr: str, home: Path) -> list[dict]:
         elif event.get("type") in ("error", "turn.failed"):
             diagnostics.append((event.get("error") or event).get("message", ""))
         events.append(event)
+    return events, diagnostics
+
+
+def codex_failure(diagnostics: list[str]) -> tuple[str, str] | None:
+    """The first terminal failure, as ("usage" | "login", diagnostic)."""
     for detail in diagnostics:
         if hard_usage_limit(detail):
-            raise InfraError(f"Codex usage limit reached: {detail[-500:]}")
+            return "usage", detail
         if codex_login_failure(detail):
-            raise codex_login_error(home)
+            return "login", detail
+    return None
+
+
+def codex_events(stdout: str, stderr: str, home: Path) -> list[dict]:
+    events, diagnostics = codex_diagnostics(stdout, stderr)
+    failure = codex_failure(diagnostics)
+    if failure and failure[0] == "usage":
+        raise InfraError(f"Codex usage limit reached: {failure[1][-500:]}")
+    if failure:
+        raise codex_login_error(home)
     return events
 
 
@@ -855,14 +871,15 @@ def run_agent(
         if copy_out_error is not None:
             # A refreshed login may be in this output but was never read back, so it
             # cannot be redacted: keep no artifacts and put no output text in any
-            # message. Classify by keyword only, so a login or usage stop still latches.
-            text = stdout + "\n" + stderr
-            if codex_login_failure(text):
-                error = codex_login_error(args.codex_home)
-            elif hard_usage_limit(text):
-                error = InfraError("Codex usage limit reached")
-            else:
+            # message. Classify with the normal path's rules but keep only the category,
+            # so a login or usage stop still latches.
+            failure = codex_failure(codex_diagnostics(stdout, stderr)[1])
+            if failure is None:
                 raise copy_out_error
+            if failure[0] == "login":
+                error = codex_login_error(args.codex_home)
+            else:
+                error = InfraError("Codex usage limit reached")
             args.guard.stop(str(error))
             raise error
         stdout, stderr = redact_jsonl(stdout, secrets), redact(stderr, secrets)
