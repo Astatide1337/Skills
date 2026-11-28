@@ -119,13 +119,17 @@ Their metadata disables automatic invocation.
 ## Update existing installations
 
 Fetch and review the desired revision, then preview a sync with the supported
-Python interpreter:
+Python interpreter. If you use this catalog's global instructions, resync them
+with the skills so they use the current delegation policy in place of the
+removed agent-selection reference:
 
 ```sh
-python3 scripts/sync.py --ref HEAD --target ~/.agents/skills
+python3 scripts/sync.py --ref HEAD --target ~/.agents/skills \
+  --instructions global-instructions/AGENTS.md ~/.codex/AGENTS.md
 ```
 
-Add `--apply` to make the changes. Repeat `--target` for other installations.
+Add `--apply` to make the changes. Repeat `--target` for other installations and
+`--instructions` for other managed instruction files such as `~/.claude/CLAUDE.md`.
 Sync updates only catalog packages already present, backs up local changes and
 restores them if a write fails. Unrelated skills remain untouched. Restart agent
 sessions after updating.

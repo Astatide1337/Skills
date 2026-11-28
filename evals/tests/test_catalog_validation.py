@@ -505,6 +505,20 @@ class StrictRouteTests(unittest.TestCase):
             with self.subTest(route=route), self.assertRaisesRegex(ValueError, "no local file destinations"):
                 self.verify("[worker](worker.md) [detail](detail.md)")
 
+    def test_inline_reference_destinations_fail_with_or_without_suffixes(self):
+        agents = self.skill / "agents"
+        agents.mkdir()
+        (agents / "openai.yaml").touch()
+        (self.skill / "guide").touch()
+        for path in ("./SKILL.md", "agents/openai.yaml", "./guide"):
+            for suffix in ("", "?view=1", "#section", "?view=[1]#section", "?{view}", "?.png"):
+                route = f"`{path}{suffix}`"
+                self.reference.write_text(route)
+                with self.subTest(route=route), self.assertRaisesRegex(
+                    ValueError, "no local file destinations"
+                ):
+                    self.verify("[worker](worker.md)")
+
     def test_invalid_destinations_cannot_use_legacy_debt(self):
         outside = self.root / "external.md"
         outside.touch()
@@ -616,8 +630,11 @@ class CoordinatorShapeTests(unittest.TestCase):
         for old, new, message in (
             ("# Example", "## Wrong level", "one title"),
             ("# Example", "# One\n\n# Two", "one title"),
+            ("1. Check the input.", "1. # Hidden title", "one title"),
+            ("1. Check the input.", "1. > Hidden title\n   > ===", "one title"),
             ("**You own the result.**", "You own the result.", "bold opening"),
             ("**You own the result.**", "**You own this.** **And this.**", "bold opening"),
+            ("**You own the result.**", "**You own this. Check the result.**", "bold opening"),
             ("1. Check", "2. Check", "numbered steps"),
             ("2. **Exit", "3. **Exit", "numbered steps"),
             ("2. **Exit:** the result passes.", "2.", "numbered steps"),
@@ -628,10 +645,18 @@ class CoordinatorShapeTests(unittest.TestCase):
             ("**Reply:**", "Reply:", "final nonblank line"),
             ("**Reply:** Report the result.", "**Reply:** one\n**Reply:** two", "final nonblank line"),
             ("**Reply:** Report the result.", "**Reply:** Report.\nExtra text.", "final nonblank line"),
+            ("**Reply:** Report the result.",
+             "**Reply:** Report the result.\n\n[ref]: https://example.org", "final nonblank line"),
         ):
             with self.subTest(new=new), self.assertRaisesRegex(ValueError, message):
                 self.path.write_text(self.PLAYBOOK.replace(old, new))
                 validate_playbook(self.path)
+
+    def test_playbook_allows_dotted_tokens_and_trailing_blank_lines(self):
+        self.path.write_text(
+            self.PLAYBOOK.replace("the result.**", "version 1.2 of the result.**") + "\n \t\n"
+        )
+        validate_playbook(self.path)
 
 
 class LeafMetadataTests(unittest.TestCase):

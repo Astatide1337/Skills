@@ -253,7 +253,7 @@ def destinations(markdown: str) -> Iterator[tuple[str, Literal["code", "link", "
             if token.type in ("link_open", "link_close"):
                 in_link += 1 if token.type == "link_open" else -1
             if token.type == "code_inline":
-                if re.fullmatch(r"[^\s<>{}`$]+", code := token.content.strip(" ")):
+                if re.fullmatch(r"[^\s<>{}`$?#]+(?:[?#]\S*)?", code := token.content.strip(" ")):
                     yield code, "code"
             elif token.type == "local_autolink" and not in_link:
                 yield token.content, "link"
@@ -292,16 +292,15 @@ def skill_links(skill_dir: Path, body: str) -> SkillGraph:
         targets = set()
         for raw, kind in destinations(markdown):
             inline_code = kind == "code"
-            if inline_code and re.search(r"[*?\[<>{}]", raw):
-                continue
             if raw.startswith("skill:"):
                 graph.routes.setdefault(path, set()).add(raw.removeprefix("skill:"))
                 continue
             if raw.startswith("//") or URI_SCHEME.match(raw):
                 continue
-            local = unquote(re.split(r"[?#]", raw, maxsplit=1)[0])
-            if not local:
+            path_text, _, query = raw.partition("#")[0].partition("?")
+            if not path_text or (inline_code and re.search(r"[*\[<>{}]", path_text)):
                 continue
+            local = unquote(path_text)
             local_path = Path(local)
             candidate = path.parent / local_path
             if inline_code:
@@ -317,6 +316,9 @@ def skill_links(skill_dir: Path, body: str) -> SkillGraph:
                         candidate = bundled
                         explicit = True
                 if not (explicit or in_local_dir or candidate.is_file()):
+                    continue
+                # Preserve examples like icon?.png when the stem is not a file destination.
+                if not local_path.suffix and re.fullmatch(r"\.[\w.-]+", query) and not candidate.exists():
                     continue
             target = candidate.resolve()
             targets.add(FileLink(target, local_path.is_absolute() or not target.is_relative_to(owner),
@@ -504,12 +506,14 @@ def validate_playbook(path: Path) -> None:
     blocks = [token for token in tokens if token.level == 0 and token.nesting != -1]
     if ([token.type for token in blocks]
             != ["heading_open", "paragraph_open", "ordered_list_open", "paragraph_open"]
-            or blocks[0].tag != "h1" or not tokens[1].content.strip()):
+            or blocks[0].tag != "h1" or not tokens[1].content.strip()
+            or sum(token.type == "heading_open" and token.tag == "h1" for token in tokens) != 1):
         fail(f"{path}: playbook needs one title, bold opening sentence, numbered steps and final Reply")
 
     lines = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     opening, end = blocks[1].map
-    if end != opening + 1 or not re.fullmatch(r"\*\*[^*]+[.!?]\*\*", lines[opening].strip()):
+    sentence = re.fullmatch(r"\*\*([^*]+[.!?])\*\*", lines[opening].strip())
+    if end != opening + 1 or sentence is None or re.search(r"""[.!?]["'”’)\]]*\s""", sentence[1]):
         fail(f"{path}: playbook needs one bold opening sentence")
     for number, step in enumerate(
         (token for token in tokens if token.type == "list_item_open" and token.level == 1), 1,
@@ -534,7 +538,7 @@ def validate_playbook(path: Path) -> None:
 
     reply, end = blocks[-1].map
     if (end != reply + 1 or not re.fullmatch(r"\*\*Reply:\*\*\s+\S.*", lines[reply].strip())
-            or body.count("**Reply:**") != 1):
+            or any(line.strip() for line in lines[end:]) or body.count("**Reply:**") != 1):
         fail(f"{path}: playbook needs exactly one **Reply:** on the final nonblank line")
 
 
