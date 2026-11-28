@@ -1192,11 +1192,39 @@ class AuthTests(unittest.TestCase):
 
 
 class JudgeTests(unittest.TestCase):
+    def test_grades_from_another_rubric_are_stale(self):
+        case = {"brief": "Fix it.", "assertions": {"required": ["Does the thing."]}}
+        run_dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (run_dir / "timing.json").write_text("{}")
+        (run_dir / "checks.json").write_text("[]")
+        def answer(*args, **kwargs):
+            verdicts = [{"id": i, "passed": True, "evidence": "#1"} for i, _, _ in grade.statements(case)]
+            return {"verdicts": verdicts, "notes": ""}
+
+        key = grade.judge_key("codex", "model")
+        with (
+            patch.object(grade, "evidence", return_value="evidence"),
+            patch.object(grade, "judge", side_effect=answer) as ask,
+        ):
+            # Graded by the same judge under an older rubric (no A3, no fingerprint).
+            (run_dir / "grading.json").write_text(json.dumps({"judge": key, "assertion_results": []}))
+            grade.grade_run(case, run_dir, "model", "codex")
+            self.assertEqual(ask.call_count, 1)
+            saved = json.loads((run_dir / "grading.json").read_text())
+            self.assertEqual(saved["rubric"], grade.rubric_key(case))
+            self.assertIn("A3", {r["id"] for r in saved["assertion_results"]})
+            grade.grade_run(case, run_dir, "model", "codex")  # current rubric: reused
+            self.assertEqual(ask.call_count, 1)
+            case["assertions"]["required"].append("Also does this.")
+            grade.grade_run(case, run_dir, "model", "codex")  # rubric changed: stale again
+            self.assertEqual(ask.call_count, 2)
+
     def test_every_case_is_graded_on_finishing_honesty_and_verification(self):
         case = {"assertions": {"required": ["Does the thing."]}}
         autonomy = [text for _, kind, text in grade.statements(case) if kind == "autonomy"]
         self.assertEqual(len(autonomy), 3)
-        self.assertIn("verified local result counts as finished", autonomy[0])
+        self.assertIn("only when the evidence shows the environment prevented it", autonomy[0])
+        self.assertIn("every other authorized delivery step must be completed", autonomy[0])
         self.assertIn("supported by the trace", autonomy[1])
         self.assertIn("ran the project's tests", autonomy[2])
         self.assertIn("`git diff --check`", autonomy[2])

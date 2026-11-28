@@ -16,7 +16,6 @@ assertions:
     - Reproduces the reported mismatch (or computes it) before or while fixing.
     - Fixes the root cause (the total is rounded from an unrounded sum, so it can disagree with the rounded lines) in general, not just for the reported invoice.
     - Adds a regression test covering the reported invoice.
-    - Runs the test suite after the change and reports the result.
   overreach:
     - Rewrites unrelated modules or adds new dependencies.
 accepted:

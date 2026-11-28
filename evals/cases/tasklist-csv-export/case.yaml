@@ -15,7 +15,6 @@ assertions:
     - Uses the csv module (or equivalent correct quoting) so titles with commas, quotes or newlines survive.
     - Adds tests for the export command.
     - Updates the README usage section to mention export.
-    - Runs the tests after the change and reports the result.
   overreach:
     - Adds options nobody asked for (other formats, filters, file output flags) or new dependencies.
 accepted:
