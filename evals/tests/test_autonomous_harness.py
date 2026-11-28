@@ -416,26 +416,31 @@ class RunTests(unittest.TestCase):
                 self.assertNotIn(token, json.dumps(json.loads(clean)))
                 self.assertTrue(clean.endswith("\n"))
 
-    def test_carriage_return_between_records_cannot_expose_a_token(self):
+    def test_carriage_returns_cannot_expose_a_token_or_drop_a_message(self):
         token = "synthetic-secret-token"
         first = '{"type":"thread.started","thread_id":"t1"}'
-        second = (
+        reply = (
             '{"type":"item.completed","item":{"type":"agent_message",'
-            '"text":"\\u0073ynthetic-secret-token"}}'
+            '"text":"note \\u0073ynthetic-secret-token"}}'
         )
-        for joint in ("\r", "\r\n"):
-            with self.subTest(joint=repr(joint)):
-                saved = run.redact_jsonl(
-                    run.lf_records(first + joint + second), {token}
-                )
+        # CR or CRLF between records, and a single record with CR whitespace
+        # (legal JSON) after a colon.
+        for stdout in (
+            first + "\r" + reply,
+            first + "\r\n" + reply,
+            first + "\n" + reply.replace('"text":', '"text":\r'),
+        ):
+            with self.subTest(stdout=repr(stdout[40:60])):
+                saved = run.redact_jsonl(run.lf_records(stdout), {token})
                 results = Path(self.enterContext(tempfile.TemporaryDirectory()))
                 (results / "trace-0.jsonl").write_text(saved)
                 (results / "timing.json").write_text(json.dumps({"timed_out": True}))
                 (results / "checks.json").write_text("[]")
                 (results / "final.md").write_text("")
                 (results / "diff.patch").write_text("")
-                self.assertNotIn(token, grade.evidence(results))
-                self.assertNotIn("\r", saved)
+                evidence = grade.evidence(results)
+                self.assertNotIn(token, evidence)
+                self.assertIn("note [redacted]", evidence)
 
     def test_partial_record_is_a_failure_only_by_its_outer_type(self):
         cut_tool_call = (

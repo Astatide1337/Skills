@@ -455,9 +455,18 @@ def jsonl_lines(text: str) -> list[str]:
 
 
 def lf_records(text: str) -> str:
-    """Normalize CR/CRLF to LF. A raw CR can never sit inside a valid JSON record,
-    so this only fixes boundaries, and every reader then splits records alike."""
-    return text.replace("\r\n", "\n").replace("\r", "\n")
+    """LF-delimit records: drop CRLF endings and split lines joined by a lone CR.
+
+    A line that already parses as one record keeps any CR inside it (legal JSON
+    whitespace), so every reader then sees the same, complete records."""
+    records = []
+    for line in jsonl_lines(text):
+        line = line.removesuffix("\r")
+        if "\r" in line and not parse_event(line):
+            records.extend(line.split("\r"))
+        else:
+            records.append(line)
+    return "\n".join(records)
 
 
 def parse_event(line: str | bytes) -> dict:
