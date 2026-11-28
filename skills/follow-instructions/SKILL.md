@@ -45,4 +45,4 @@ Before resuming after a handoff, wait or compaction, reread the task record and 
 
 ## Finish with evidence
 
-Check the requested behavior on the current artifact. Prefer the original failing path, direct user flow, or representative equivalence check. State what ran, which revision or artifact it covered, and the result. Track remaining required reviews or approvals as pending. Keep scratch work outside the checkout and enforce repeatable rules in code, types, lint, tests or CI at their owner.
+After the final change, run the project's tests and the check for the requested behavior on the current artifact; `git diff --check`, a build or reading the code is not verification. If the tests cannot run, say exactly why and run the closest executable check. Prefer the original failing path, direct user flow, or representative equivalence check. State what ran, which revision or artifact it covered, and the result. Track remaining required reviews or approvals as pending. Keep scratch work outside the checkout and enforce repeatable rules in code, types, lint, tests or CI at their owner.
