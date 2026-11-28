@@ -267,7 +267,7 @@ class MarkdownDestinationTests(unittest.TestCase):
 """
         self.assertEqual(list(destinations(markdown)), [
             ("present.md", "link"), ("references/shown.md", "code"),
-            ("[fake](missing.md)", "code"),
+            ("references/<placeholder>.md", "code"), ("[fake](missing.md)", "code"),
         ])
 
     def test_code_spans_do_not_cross_paragraphs(self):
@@ -339,6 +339,25 @@ class GraphDebtTests(unittest.TestCase):
             with self.subTest(body=body), self.assertRaisesRegex(ValueError, error):
                 self.verify_graph(body)
 
+    def test_urls_require_the_file_without_query_or_fragment(self):
+        target = self.skill / "missing-tool"
+        for body in ("[t](./missing-tool?x=1)", "![t](./missing-tool?x=1#top)", "See <./missing-tool?x=1#top>."):
+            with self.subTest(body=body):
+                target.touch()
+                self.verify_graph(body)
+                target.unlink()
+                with self.assertRaisesRegex(ValueError, r"missing target.* -> skills/one/missing-tool$"):
+                    self.verify_graph(body)
+
+    def test_inline_fragment_character_is_part_of_the_filename(self):
+        (self.skill / "tool").touch()
+        target = self.skill / "tool#section"
+        target.touch()
+        self.verify_graph("`./tool#section`")
+        target.unlink()
+        with self.assertRaisesRegex(ValueError, r"missing target.*tool#section"):
+            self.verify_graph("`./tool#section`")
+
     def test_reference_reports_literal_paths_even_without_bundle_directories(self):
         detail = self.skill / "detail.md"
         for path in ("scripts/missing.py", "assets/missing.png"):
@@ -347,9 +366,14 @@ class GraphDebtTests(unittest.TestCase):
                 self.verify_graph("[details](detail.md)")
 
     def test_inline_bundle_globs_and_placeholders_are_examples(self):
-        (self.skill / "assets").mkdir()
+        assets = self.skill / "assets"
+        assets.mkdir()
+        (assets / "frame-01.png").touch()
+        self.verify_graph("`./missing-tool?.png`")
+        (self.skill / "missing-tool").touch()
+        self.assertFalse(skill_links(self.skill, "`./missing-tool?.png`").files[self.skill / "SKILL.md"])
         detail = self.skill / "detail.md"
-        for pattern in ("*.png", "icon?.png", "[ab].png", "<name>.png", "{name}.png"):
+        for pattern in ("*.png", "icon?.png", "[ab].png", "<name>.png", "{name}.png", "frame-??.png"):
             with self.subTest(pattern=pattern):
                 detail.write_text(f"Example: `assets/{pattern}`.")
                 self.verify_graph("[details](detail.md)")
@@ -505,18 +529,20 @@ class StrictRouteTests(unittest.TestCase):
             with self.subTest(route=route), self.assertRaisesRegex(ValueError, "no local file destinations"):
                 self.verify("[worker](worker.md) [detail](detail.md)")
 
-    def test_inline_reference_destinations_fail_with_or_without_suffixes(self):
+    def test_inline_reference_paths_are_checked_and_globs_are_examples(self):
         agents = self.skill / "agents"
         agents.mkdir()
-        (agents / "openai.yaml").touch()
-        (self.skill / "guide").touch()
         for path in ("./SKILL.md", "agents/openai.yaml", "./guide"):
-            for suffix in ("", "?view=1", "#section", "?view=[1]#section", "?{view}", "?.png"):
-                route = f"`{path}{suffix}`"
-                self.reference.write_text(route)
-                with self.subTest(route=route), self.assertRaisesRegex(
+            for suffix in ("", "#section"):
+                (self.skill / f"{path}{suffix}").touch()
+                self.reference.write_text(f"`{path}{suffix}`")
+                with self.subTest(path=path, suffix=suffix), self.assertRaisesRegex(
                     ValueError, "no local file destinations"
                 ):
+                    self.verify("[worker](worker.md)")
+            for suffix in ("?view=1", "?view=[1]#section", "?{view}", "?.png"):
+                with self.subTest(path=path, suffix=suffix):
+                    self.reference.write_text(f"`{path}{suffix}`")
                     self.verify("[worker](worker.md)")
 
     def test_invalid_destinations_cannot_use_legacy_debt(self):
@@ -545,9 +571,20 @@ class StrictRouteTests(unittest.TestCase):
     def test_leaf_has_no_local_or_named_routes(self):
         entry = "[worker](worker.md) `skill:principle-example`"
         self.verify(entry, **{"principle-example": "[web](https://example.org) [anchor](#leaf)"})
-        for route in ("`skill:follow-instructions`", "[self](./SKILL.md#leaf)", "`./SKILL.md`"):
+        agents = self.root / "principle-example/agents"
+        agents.mkdir()
+        (agents / "openai.yaml").touch()
+        for route in ("`skill:follow-instructions`", "[self](./SKILL.md#leaf)"):
             with self.subTest(route=route), self.assertRaisesRegex(ValueError, "principle must have no outgoing"):
                 self.verify(entry, **{"principle-example": route})
+        for path in (
+            "./SKILL.md", "./SKILL.md?view=1", "agents/openai.yaml?view=1", "./x*.md",
+            "./SKILL.md#leaf", "./<name>.md", "./{name}.md",
+        ):
+            with self.subTest(path=path):
+                with self.assertRaisesRegex(ValueError, "principle must have no outgoing routes") as error:
+                    self.verify(entry, **{"principle-example": f"`{path}`"})
+                self.assertTrue(str(error.exception).endswith("/" + path.removeprefix("./")), error.exception)
 
 
 class ReferenceRouteTests(unittest.TestCase):
@@ -635,6 +672,8 @@ class CoordinatorShapeTests(unittest.TestCase):
             ("**You own the result.**", "You own the result.", "bold opening"),
             ("**You own the result.**", "**You own this.** **And this.**", "bold opening"),
             ("**You own the result.**", "**You own this. Check the result.**", "bold opening"),
+            ("**You own the result.**", "**_Check the inputs._ Record the result.**", "bold opening"),
+            ("**You own the result.**", "**Check the inputs? 2 checks remain.**", "bold opening"),
             ("1. Check", "2. Check", "numbered steps"),
             ("2. **Exit", "3. **Exit", "numbered steps"),
             ("2. **Exit:** the result passes.", "2.", "numbered steps"),
@@ -653,10 +692,10 @@ class CoordinatorShapeTests(unittest.TestCase):
                 validate_playbook(self.path)
 
     def test_playbook_allows_dotted_tokens_and_trailing_blank_lines(self):
-        self.path.write_text(
-            self.PLAYBOOK.replace("the result.**", "version 1.2 of the result.**") + "\n \t\n"
-        )
-        validate_playbook(self.path)
+        for opening in ("You own version 1.2 of the result.", "You own the U.S. release.", "You own *the result.*"):
+            with self.subTest(opening=opening):
+                self.path.write_text(self.PLAYBOOK.replace("You own the result.", opening) + "\n \t\n")
+                validate_playbook(self.path)
 
 
 class LeafMetadataTests(unittest.TestCase):

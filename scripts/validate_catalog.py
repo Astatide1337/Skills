@@ -241,7 +241,7 @@ MARKDOWN.normalizeLink = lambda url: url
 
 
 def destinations(markdown: str) -> Iterator[tuple[str, Literal["code", "link", "image"]]]:
-    """Extract links, images and literal code paths from markdown-it-py CommonMark.
+    """Extract links, images and candidate code paths from markdown-it-py CommonMark.
 
     The catalog also accepts path-shaped angle links such as <references/guide.md>.
     """
@@ -253,7 +253,7 @@ def destinations(markdown: str) -> Iterator[tuple[str, Literal["code", "link", "
             if token.type in ("link_open", "link_close"):
                 in_link += 1 if token.type == "link_open" else -1
             if token.type == "code_inline":
-                if re.fullmatch(r"[^\s<>{}`$?#]+(?:[?#]\S*)?", code := token.content.strip(" ")):
+                if re.fullmatch(r"[^\s`]+", code := token.content.strip(" ")):
                     yield code, "code"
             elif token.type == "local_autolink" and not in_link:
                 yield token.content, "link"
@@ -278,6 +278,7 @@ class SkillGraph:
 
 def skill_links(skill_dir: Path, body: str) -> SkillGraph:
     owner = skill_dir.resolve()
+    leaf = skill_dir.name.startswith("principle-")
     paths = sorted(skill_dir.rglob("*"))
     for path in paths:
         if path.is_symlink() and not path.resolve().is_relative_to(owner):
@@ -297,8 +298,8 @@ def skill_links(skill_dir: Path, body: str) -> SkillGraph:
                 continue
             if raw.startswith("//") or URI_SCHEME.match(raw):
                 continue
-            path_text, _, query = raw.partition("#")[0].partition("?")
-            if not path_text or (inline_code and re.search(r"[*\[<>{}]", path_text)):
+            path_text = raw if inline_code else re.split(r"[?#]", raw, maxsplit=1)[0]
+            if not path_text or (inline_code and not leaf and re.search(r"[*?\[<>{}$]", path_text)):
                 continue
             local = unquote(path_text)
             local_path = Path(local)
@@ -306,6 +307,8 @@ def skill_links(skill_dir: Path, body: str) -> SkillGraph:
             if inline_code:
                 explicit = local.startswith(("./", "../")) or (
                     local_path.is_absolute() and bool(local_path.suffix)
+                ) or (
+                    leaf and ("/" in local or bool(local_path.suffix))
                 )
                 prefix = local.split("/", 1)[0]
                 in_local_dir = bool(prefix) and "/" in local and (path.parent / prefix).is_dir()
@@ -316,9 +319,6 @@ def skill_links(skill_dir: Path, body: str) -> SkillGraph:
                         candidate = bundled
                         explicit = True
                 if not (explicit or in_local_dir or candidate.is_file()):
-                    continue
-                # Preserve examples like icon?.png when the stem is not a file destination.
-                if not local_path.suffix and re.fullmatch(r"\.[\w.-]+", query) and not candidate.exists():
                     continue
             target = candidate.resolve()
             targets.add(FileLink(target, local_path.is_absolute() or not target.is_relative_to(owner),
@@ -357,12 +357,12 @@ def validate_strict_files(skill: Path, graph: SkillGraph) -> None:
     leaf = skill.name.startswith("principle-")
     for path, targets in graph.files.items():
         for link in sorted(targets, key=lambda link: link.target):
+            if leaf:
+                fail(f"{path}: principle must have no outgoing routes: {link.target}")
             if link.escapes:
                 fail(f"{path}: destination escapes its package or uses an absolute path: {link.target}")
             if not link.target.exists():
                 fail(f"{path}: missing target: {link.target}")
-            if leaf:
-                fail(f"{path}: principle must have no outgoing routes: {link.target}")
             if path != skill / "SKILL.md":
                 fail(f"{path}: reference must have no local file destinations: {link.target}")
     if leaf and graph.routes:
@@ -511,9 +511,17 @@ def validate_playbook(path: Path) -> None:
         fail(f"{path}: playbook needs one title, bold opening sentence, numbered steps and final Reply")
 
     lines = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    opening, end = blocks[1].map
-    sentence = re.fullmatch(r"\*\*([^*]+[.!?])\*\*", lines[opening].strip())
-    if end != opening + 1 or sentence is None or re.search(r"""[.!?]["'”’)\]]*\s""", sentence[1]):
+    opening_block = blocks[1]
+    opening, end = opening_block.map
+    children = tokens[tokens.index(opening_block) + 1].children or []
+    outer = [(token.type, token.markup) for token in children
+             if token.level == 0 and (token.type != "text" or token.content)]
+    sentence = "".join(token.content for token in children
+                       if token.type in ("text", "code_inline", "local_autolink"))
+    after_punctuation = re.findall(r"[.!?]\s+(?=(\S))", sentence)
+    if (end != opening + 1 or outer != [("strong_open", "**"), ("strong_close", "**")]
+            or len(sentence) < 2 or not sentence.endswith((".", "!", "?"))
+            or any(start.isupper() or start.isdigit() for start in after_punctuation)):
         fail(f"{path}: playbook needs one bold opening sentence")
     for number, step in enumerate(
         (token for token in tokens if token.type == "list_item_open" and token.level == 1), 1,
