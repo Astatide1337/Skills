@@ -414,17 +414,19 @@ def redact_jsonl(text: str, secrets: set[str]) -> str:
     if not secrets:
         return text
     lines = []
-    for line in text.splitlines(keepends=True):
+    # LF only: str.splitlines() would cut a record at U+2028/U+2029 inside a string
+    # and send its pieces through plain-text redaction, missing JSON escapes.
+    for line in jsonl_lines(text):
         event = parse_event(line)
         if event:
             # Decode alternate JSON escapes before checking string content.
             clean = redact_json(event, secrets)
             if clean != event:
-                line = json.dumps(clean) + ("\n" if line.endswith("\n") else "")
+                line = json.dumps(clean) + ("\r" if line.endswith("\r") else "")
         else:
             line = redact(line, secrets)
         lines.append(line)
-    return "".join(lines)
+    return "\n".join(lines)
 
 
 def timeout_output(exc: subprocess.TimeoutExpired) -> tuple[str, str]:
@@ -440,6 +442,10 @@ def is_infra(event: dict) -> bool:
     if event.get("api_error") in AGENT_ERRORS:
         return False
     return bool(event.get("api_error") or event.get("api_error_status"))
+
+
+# A cut-off record is a failure only if its outer type (serialized first) says so.
+PARTIAL_FAILURE = re.compile(r'\s*\{\s*"type"\s*:\s*"(?:error|turn\.failed)"')
 
 
 def jsonl_lines(text: str) -> list[str]:
@@ -620,9 +626,7 @@ def codex_diagnostics(stdout: str, stderr: str) -> tuple[list[dict], list[str]]:
             # A timeout may cut off the last record. Keep plain text and partial
             # error records as diagnostics, never a partial agent reply.
             partial_json = line.lstrip().startswith("{")
-            if not partial_json or re.search(
-                r'"type"\s*:\s*"(?:error|turn\.failed)"', line
-            ):
+            if not partial_json or PARTIAL_FAILURE.match(line):
                 diagnostics.append(line)
         elif event.get("type") in ("error", "turn.failed"):
             diagnostics.append((event.get("error") or event).get("message", ""))

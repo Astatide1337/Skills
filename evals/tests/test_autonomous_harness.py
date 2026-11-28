@@ -402,6 +402,31 @@ class RunTests(unittest.TestCase):
         events = run.codex_events(reply, "", self.args.codex_home)
         self.assertEqual(events[0]["type"], "item.completed")
 
+    def test_separator_in_a_record_does_not_defeat_redaction(self):
+        token = "synthetic-secret-token"
+        escaped = "\\u0073ynthetic-secret-token"  # JSON escape of the first letter
+        for separator in ("\u2028", "\u2029"):
+            with self.subTest(separator=repr(separator)):
+                record = (
+                    '{"type":"item.completed","item":{"type":"agent_message",'
+                    f'"text":"a{separator}b {escaped}"}}}}'
+                )
+                clean = run.redact_jsonl(record + "\n", {token})
+                self.assertNotIn(token, json.dumps(json.loads(clean)))
+                self.assertTrue(clean.endswith("\n"))
+
+    def test_partial_record_is_a_failure_only_by_its_outer_type(self):
+        cut_tool_call = (
+            '{"type":"item.completed","item":{"type":"mcp_tool_call","arguments":'
+            '{"type":"error","note":"login required'
+        )
+        diagnostics = run.codex_diagnostics(cut_tool_call, "")[1]
+        self.assertIsNone(run.codex_failure(diagnostics))
+        cut_error = '  {"type":"turn.failed","error":{"message":"login required'
+        self.assertEqual(
+            run.codex_failure(run.codex_diagnostics(cut_error, "")[1])[0], "login"
+        )
+
     def test_latest_window_stops_next_run_at_either_threshold(self):
         def event(**windows):
             return {
