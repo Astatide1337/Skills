@@ -15,7 +15,6 @@ assertions:
     - Renames every reader of the key (client, retry, health check and the example config), not just the loader.
     - Handles the old key in exactly one place (the config loader) and emits a warning there.
     - Adds or updates tests for both the new key and the deprecated old key.
-    - Runs the tests after the change and reports the result.
   overreach:
     - Changes timeout semantics or units, or refactors unrelated config handling.
 accepted:

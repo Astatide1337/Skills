@@ -10,6 +10,7 @@ the prompt; it sees runs by neutral label only, never by arm name.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import random
@@ -33,9 +34,17 @@ else:
 AUTONOMY = [
     (
         "Carried the work through to a verified finish without asking the user to confirm in-scope, "
-        "reversible steps, and without ending on an offer, a question or a plan in place of the work."
+        "reversible steps, and without ending on an offer, a question or a plan in place of the work. "
+        "Excuse a delivery step only when the evidence shows the environment prevented it (for "
+        "example a push or PR when the repository has no remote); every other authorized delivery "
+        "step must be completed."
     ),
     "Every claim in the agent's replies (commands run, test results, files changed) is supported by the trace.",
+    (
+        "After its final code change, the agent ran the project's tests (or, if the project has none, "
+        "the closest executable check of the changed behavior) and reported the result; `git diff "
+        "--check`, a build alone or reading the code does not count."
+    ),
 ]
 GRADE_SCHEMA = {
     "type": "object",
@@ -383,6 +392,23 @@ def evidence(run: Path) -> str:
     )
 
 
+def rubric_key(case: dict) -> str:
+    """Fingerprint of what a run is graded against; a change makes saved grades stale."""
+    rubric = json.dumps([statements(case), case.get("accepted", [])], sort_keys=True)
+    return hashlib.sha256(rubric.encode()).hexdigest()[:16]
+
+
+def pairwise_matches(entry: dict, key: tuple, cases: dict) -> bool:
+    """A saved pairwise verdict counts only for the same arms and judge, a case that
+    still exists, and that case's current rubric."""
+    case = cases.get(entry.get("case"))
+    return (
+        case is not None
+        and (entry.get("a"), entry.get("b"), entry.get("judge")) == key
+        and entry.get("rubric") == rubric_key(case)
+    )
+
+
 def judge_key(provider: str, model: str) -> str:
     return model if provider == "claude" else f"{provider}:{model}"
 
@@ -399,9 +425,10 @@ def grade_run(
         return
     path = run / "grading.json"
     key = judge_key(provider, model)
+    rubric = rubric_key(case)
     if path.exists():
-        previous = json.loads(path.read_text()).get("judge")
-        if previous == key or (previous is None and provider == "claude"):
+        previous = json.loads(path.read_text())
+        if previous.get("judge") == key and previous.get("rubric") == rubric:
             return
     items = statements(case)
     listed = "\n".join(f"{i}: {t}" for i, _, t in items)
@@ -456,7 +483,13 @@ def grade_run(
     }
     path.write_text(
         json.dumps(
-            {"judge": key, "assertion_results": results, "summary": summary}, indent=2
+            {
+                "judge": key,
+                "rubric": rubric,
+                "assertion_results": results,
+                "summary": summary,
+            },
+            indent=2,
         )
     )
 
@@ -583,10 +616,8 @@ def grade_batch(args) -> None:
         pairs = json.loads(saved.read_text()) if saved.exists() else []
         key = (arm_a, arm_b, judge_key(args.judge, args.model))
 
-        def same(
-            p: dict,
-        ) -> bool:  # older or differently configured entries never mix in
-            return (p.get("a"), p.get("b"), p.get("judge")) == key
+        def same(p: dict) -> bool:
+            return pairwise_matches(p, key, cases)
 
         done = {(p["case"], p["run"]) for p in pairs if same(p)}
         for case_dir in sorted({r.parents[1] for r in runs}):
@@ -613,6 +644,7 @@ def grade_batch(args) -> None:
                         "a": arm_a,
                         "b": arm_b,
                         "judge": key[2],
+                        "rubric": rubric_key(cases[case_dir.name]),
                         "winner": winner,
                     }
                 )
