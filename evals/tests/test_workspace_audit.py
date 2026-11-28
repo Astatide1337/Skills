@@ -26,6 +26,17 @@ class WorkspaceAuditTests(unittest.TestCase):
             GIT_CONFIG_GLOBAL=os.devnull,
             GIT_OPTIONAL_LOCKS="0",
         )
+        # Fixture commands would otherwise start background maintenance, which creates
+        # and removes objects/maintenance.lock while snapshot() walks .git. The audit
+        # under test keeps self.env, so any maintenance it started would still show.
+        self.fixture_env = {
+            **self.env,
+            "GIT_CONFIG_COUNT": "2",
+            "GIT_CONFIG_KEY_0": "maintenance.auto",
+            "GIT_CONFIG_VALUE_0": "false",
+            "GIT_CONFIG_KEY_1": "gc.auto",
+            "GIT_CONFIG_VALUE_1": "0",
+        }
         self.git(self.repo, "init", "-q", "-b", "main")
         self.git(self.repo, "config", "user.name", "Audit test")
         self.git(self.repo, "config", "user.email", "audit@example.invalid")
@@ -69,7 +80,7 @@ class WorkspaceAuditTests(unittest.TestCase):
                 str(path),
                 *args,
             ],
-            env=self.env,
+            env=self.fixture_env,
             stderr=subprocess.PIPE,
         )
 
