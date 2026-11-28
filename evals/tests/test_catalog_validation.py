@@ -10,13 +10,16 @@ from pathlib import Path
 
 from scripts.validate_catalog import (
     MAX_DESCRIPTION_CHARS,
+    PLAYBOOK_NAMES,
     base_debt,
     destinations,
     load_yaml,
     skill_links,
     validate_catalog,
+    validate_coordinator,
     validate_description,
     validate_graph_debt,
+    validate_playbook,
     validate_reference_routes,
     validate_skill,
 )
@@ -193,23 +196,23 @@ class MarkdownDestinationTests(unittest.TestCase):
             "- ```md\n  [example](missing.md)\n- [real](present.md)",
         ):
             with self.subTest(markdown=markdown):
-                self.assertEqual(list(destinations(markdown)), [("present.md", False)])
+                self.assertEqual(list(destinations(markdown)), [("present.md", "link")])
 
     def test_link_label_can_continue_without_list_indentation(self):
         markdown = "- Read [the\nmanual](missing.md)"
-        self.assertEqual(list(destinations(markdown)), [("missing.md", False)])
+        self.assertEqual(list(destinations(markdown)), [("missing.md", "link")])
 
     def test_tab_after_a_list_marker_opens_a_fence(self):
         markdown = "-\t```md\n\n\t[example](missing.md)\n\n\t```\n\n[real](present.md)"
-        self.assertEqual(list(destinations(markdown)), [("present.md", False)])
+        self.assertEqual(list(destinations(markdown)), [("present.md", "link")])
 
     def test_tab_after_a_nested_list_marker_opens_a_fence(self):
         markdown = "- parent\n  -\t~~~md\n    [sample](missing.md)\n    ~~~\n\n[real](present.md)"
-        self.assertEqual(list(destinations(markdown)), [("present.md", False)])
+        self.assertEqual(list(destinations(markdown)), [("present.md", "link")])
 
     def test_indented_code_is_ignored_including_inside_lists(self):
         markdown = "    [example](missing.md)\n\n- Item\n\n      [hidden](missing.md)\n\n[real](present.md)"
-        self.assertEqual(list(destinations(markdown)), [("present.md", False)])
+        self.assertEqual(list(destinations(markdown)), [("present.md", "link")])
 
     def test_reference_definitions_on_a_list_marker_or_continuation(self):
         markdown = (
@@ -217,12 +220,12 @@ class MarkdownDestinationTests(unittest.TestCase):
             "- [first]: first.md\n\n"
             "10. A list item.\n\n    [second]: second.md"
         )
-        self.assertEqual(list(destinations(markdown)), [("first.md", False), ("second.md", False)])
+        self.assertEqual(list(destinations(markdown)), [("first.md", "link"), ("second.md", "link")])
 
     def test_image_destination_inside_link_is_extracted(self):
         self.assertCountEqual(
             destinations("[![p](missing.png)](https://x)"),
-            [("missing.png", False), ("https://x", False)],
+            [("missing.png", "image"), ("https://x", "link")],
         )
 
     def test_inline_and_reference_links_with_titles(self):
@@ -239,11 +242,11 @@ class MarkdownDestinationTests(unittest.TestCase):
 [never referenced]: also-unused.md
 """
         self.assertEqual(list(destinations(markdown)), [
-            ("docs/item_(old).md", False),
-            ("docs/with spaces.md#section", False),
-            ("docs/ref.md?view=1#heading", False),
-            ("docs/collapsed.md", False),
-            ("docs/shortcut.md", False),
+            ("docs/item_(old).md", "link"),
+            ("docs/with spaces.md#section", "link"),
+            ("docs/ref.md?view=1#heading", "link"),
+            ("docs/collapsed.md", "link"),
+            ("docs/shortcut.md", "link"),
         ])
 
     def test_fences_and_command_examples_are_ignored(self):
@@ -263,21 +266,21 @@ class MarkdownDestinationTests(unittest.TestCase):
 `[fake](missing.md)`
 """
         self.assertEqual(list(destinations(markdown)), [
-            ("present.md", False), ("references/shown.md", True),
-            ("[fake](missing.md)", True),
+            ("present.md", "link"), ("references/shown.md", "code"),
+            ("[fake](missing.md)", "code"),
         ])
 
     def test_code_spans_do_not_cross_paragraphs(self):
         markdown = "A stray `\n\n[real](present.md)\n\nAnother stray `"
-        self.assertEqual(list(destinations(markdown)), [("present.md", False)])
+        self.assertEqual(list(destinations(markdown)), [("present.md", "link")])
 
     def test_escaped_angle_links_and_html_are_ignored(self):
         markdown = r"Read \<missing.md>, &lt;missing.md&gt;, or <br/>. See <present.md>."
-        self.assertEqual(list(destinations(markdown)), [("present.md", False)])
+        self.assertEqual(list(destinations(markdown)), [("present.md", "link")])
 
     def test_skill_scheme_is_kept_in_inline_and_reference_links(self):
         markdown = "[one](skill:one) [two]\n\n[two]: skill:two"
-        self.assertEqual(list(destinations(markdown)), [("skill:one", False), ("skill:two", False)])
+        self.assertEqual(list(destinations(markdown)), [("skill:one", "link"), ("skill:two", "link")])
 
 
 class GraphDebtTests(unittest.TestCase):
@@ -464,21 +467,78 @@ class GraphDebtTests(unittest.TestCase):
         self.verify_graph("# Entry")
 
 
+class StrictRouteTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.skill = self.root / "follow-instructions"
+        self.skill.mkdir()
+        self.entry = self.skill / "SKILL.md"
+        self.entry.touch()
+        self.reference = self.skill / "worker.md"
+        self.reference.touch()
+        self.allowlist = self.root / "debt.json"
+        self.allowlist.write_text("[]")
+
+    def verify(self, body, **other_packages):
+        packages = {self.skill: skill_links(self.skill, body)}
+        for name, text in other_packages.items():
+            package = self.root / name
+            package.mkdir(exist_ok=True)
+            (package / "SKILL.md").touch()
+            packages[package] = skill_links(package, text)
+        with redirect_stdout(io.StringIO()):
+            validate_graph_debt(self.root, packages, self.allowlist)
+
+    def test_only_markdown_links_make_references_direct(self):
+        self.reference.write_text("# Worker\n\n[anchor](#worker) [web](https://example.org)")
+        for route in ("[Worker](worker.md)", "[Worker][ref]\n\n[ref]: %77orker.md#worker"):
+            self.verify(route)
+        for route in ("", "`worker.md`", "![image](worker.md)", "[web](https://example.org/worker.md)"):
+            with self.subTest(route=route), self.assertRaisesRegex(ValueError, "no direct Markdown link.*worker.md"):
+                self.verify(route)
+
+    def test_multi_hop_routing_and_reference_resource_routes_fail(self):
+        (self.skill / "detail.md").touch()
+        (self.skill / "script.py").touch()
+        for route in ("[detail](detail.md)", "`script.py`", "[self](worker.md#worker)", "[directory](./)"):
+            self.reference.write_text(route)
+            with self.subTest(route=route), self.assertRaisesRegex(ValueError, "no local file destinations"):
+                self.verify("[worker](worker.md) [detail](detail.md)")
+
+    def test_invalid_destinations_cannot_use_legacy_debt(self):
+        outside = self.root / "external.md"
+        outside.touch()
+        self.allowlist.write_text(json.dumps([["escape", "follow-instructions/SKILL.md", "external.md"]]))
+        for route in ("[escape](%2e%2e/external.md)", f"[absolute]({self.reference})"):
+            with self.subTest(route=route), self.assertRaisesRegex(ValueError, "escapes its package"):
+                self.verify(route)
+        with self.assertRaisesRegex(ValueError, "missing target"):
+            self.verify("[missing](./absent.md)")
+        (self.skill / "shortcut.md").symlink_to(outside)
+        with self.assertRaisesRegex(ValueError, "outside its package"):
+            self.verify("[worker](worker.md) [shortcut](shortcut.md)")
+
+    def test_strict_named_routes_reject_unknown_self_and_cycles(self):
+        entry = "[worker](worker.md)"
+        self.verify(f"{entry} `skill:domain`", domain="`skill:other`", other="# Other")
+        for target, issue in (("absent", "unknown"), ("follow-instructions", "self")):
+            with self.subTest(target=target), self.assertRaisesRegex(ValueError, f"{issue} skill route"):
+                self.verify(f"{entry} `skill:{target}`")
+        with self.assertRaisesRegex(ValueError, "cyclic skill route"):
+            self.verify(f"{entry} `skill:domain`", domain="`skill:other`",
+                        other="`skill:follow-instructions`")
+
+    def test_leaf_has_no_local_or_named_routes(self):
+        entry = "[worker](worker.md) `skill:principle-example`"
+        self.verify(entry, **{"principle-example": "[web](https://example.org) [anchor](#leaf)"})
+        for route in ("`skill:follow-instructions`", "[self](./SKILL.md#leaf)", "`./SKILL.md`"):
+            with self.subTest(route=route), self.assertRaisesRegex(ValueError, "principle must have no outgoing"):
+                self.verify(entry, **{"principle-example": route})
+
+
 class ReferenceRouteTests(unittest.TestCase):
     def validate_routes(self, root):
         validate_reference_routes(root, skill_links(root, (root / "SKILL.md").read_text()))
-
-    def test_nested_routes_and_inline_paths_are_valid_alternatives(self):
-        with tempfile.TemporaryDirectory() as raw:
-            root = Path(raw)
-            refs = root / "references"
-            refs.mkdir()
-            (refs / "detail.md").write_text("# Detail\n")
-            (refs / "index.md").write_text("Read [detail](detail.md#detail).")
-            for route in ("Read [index](references/index.md).",
-                          "Read `references/index.md` when the boundary is unclear."):
-                (root / "SKILL.md").write_text(route)
-                self.validate_routes(root)
 
     def test_reference_cycle_does_not_make_unrouted_files_reachable(self):
         with tempfile.TemporaryDirectory() as raw:
@@ -488,8 +548,6 @@ class ReferenceRouteTests(unittest.TestCase):
             (root / "b.md").write_text("[a](a.md)")
             with self.assertRaisesRegex(ValueError, "unreachable Markdown.*a.md, b.md"):
                 self.validate_routes(root)
-            (root / "SKILL.md").write_text("[a](a.md)")
-            self.validate_routes(root)
 
     def test_external_or_other_skill_reference_does_not_route_local_orphan(self):
         with tempfile.TemporaryDirectory() as raw:
@@ -502,3 +560,135 @@ class ReferenceRouteTests(unittest.TestCase):
                 "[other](../detail.md) [web](https://example.invalid/detail.md)")
             with self.assertRaisesRegex(ValueError, "unreachable Markdown.*detail.md"):
                 self.validate_routes(skill)
+
+
+class CoordinatorShapeTests(unittest.TestCase):
+    PLAYBOOK = (
+        "# Example\n\n**You own the result.**\n\n"
+        "1. Check the input.\n2. **Exit:** the result passes.\n\n**Reply:** Report the result.\n"
+    )
+    NAMES = frozenset((
+        "implement.md", "investigate.md", "autonomous-run.md", "pr-delivery.md", "review.md",
+        "design.md", "workflow.md", "optimize.md", "author-instructions.md",
+    ))
+
+    def setUp(self):
+        self.skill = Path(self.enterContext(tempfile.TemporaryDirectory())) / "follow-instructions"
+        self.playbooks = self.skill / "playbooks"
+        self.playbooks.mkdir(parents=True)
+        self.worker = self.skill / "worker.md"
+        self.worker.touch()
+        self.path = self.playbooks / "implement.md"
+        for name in self.NAMES:
+            (self.playbooks / name).write_text(self.PLAYBOOK)
+
+    def test_coordinator_body_budget_and_required_files(self):
+        self.assertEqual(PLAYBOOK_NAMES, self.NAMES)
+        validate_coordinator(self.skill, "é" * 10_000)
+        with self.assertRaisesRegex(ValueError, "at most 10,000"):
+            validate_coordinator(self.skill, "é" * 10_001)
+        self.worker.unlink()
+        with self.assertRaisesRegex(ValueError, "requires worker.md"):
+            validate_coordinator(self.skill, "")
+        self.worker.touch()
+        extra = self.playbooks / "parallel.md"
+        self.path.rename(extra)
+        with self.assertRaisesRegex(ValueError, "playbooks must be exactly"):
+            validate_coordinator(self.skill, "")
+        self.path.write_text(self.PLAYBOOK)
+        with self.assertRaisesRegex(ValueError, "playbooks must be exactly"):
+            validate_coordinator(self.skill, "")
+        extra.unlink()
+        self.path.unlink()
+        with self.assertRaisesRegex(ValueError, "playbooks must be exactly"):
+            validate_coordinator(self.skill, "")
+
+    def test_playbook_budget_counts_whole_utf8_document(self):
+        body = self.PLAYBOOK.rstrip("\n") + "é" * (2_401 - len(self.PLAYBOOK))
+        self.assertEqual(len(body), 2_400)
+        self.path.write_text(body)
+        validate_playbook(self.path)
+        self.path.write_text(body + "\n")
+        with self.assertRaisesRegex(ValueError, "at most 2,400"):
+            validate_playbook(self.path)
+
+    def test_playbook_shape_uses_markdown_structure(self):
+        for old, new, message in (
+            ("# Example", "## Wrong level", "one title"),
+            ("# Example", "# One\n\n# Two", "one title"),
+            ("**You own the result.**", "You own the result.", "bold opening"),
+            ("**You own the result.**", "**You own this.** **And this.**", "bold opening"),
+            ("1. Check", "2. Check", "numbered steps"),
+            ("2. **Exit", "3. **Exit", "numbered steps"),
+            ("2. **Exit:** the result passes.", "2.", "numbered steps"),
+            ("**Exit:**", "`**Exit:**`", "inside a step"),
+            ("**Exit:**", "Exit:", "inside a step"),
+            ("1. Check the input.", "1. **Exit:** Check the input.", "inside a step"),
+            ("2. **Exit:**", "2. Check output.\n\n**Exit:**", "one title"),
+            ("**Reply:**", "Reply:", "final nonblank line"),
+            ("**Reply:** Report the result.", "**Reply:** one\n**Reply:** two", "final nonblank line"),
+            ("**Reply:** Report the result.", "**Reply:** Report.\nExtra text.", "final nonblank line"),
+        ):
+            with self.subTest(new=new), self.assertRaisesRegex(ValueError, message):
+                self.path.write_text(self.PLAYBOOK.replace(old, new))
+                validate_playbook(self.path)
+
+
+class LeafMetadataTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def write_skill(self, *, name="principle-fixture", size=120,
+                    flag="disable-model-invocation: true\n",
+                    metadata="policy: {allow_implicit_invocation: false}\n"):
+        package = self.root / name
+        entry = package / "SKILL.md"
+        agent = package / "agents/openai.yaml"
+        agent.parent.mkdir(parents=True, exist_ok=True)
+        agent.write_text(metadata)
+        entry.write_text(f"---\nname: {name}\ndescription: Trigger\n{flag}---\n" + "é" * size)
+        return entry, agent
+
+    def test_leaf_body_size_and_exact_paths(self):
+        for size in (120, 1_120):
+            entry, _ = self.write_skill(size=size)
+            validate_skill(entry, set())
+        for size in (119, 1_121):
+            entry, _ = self.write_skill(size=size)
+            with self.subTest(size=size), self.assertRaisesRegex(ValueError, "120–1,120"):
+                validate_skill(entry, set())
+        entry, agent = self.write_skill()
+        (entry.parent / "extra.md").touch()
+        with self.assertRaisesRegex(ValueError, "exactly SKILL.md and agents/openai.yaml"):
+            validate_skill(entry, set())
+        (entry.parent / "extra.md").unlink()
+        agent.unlink()
+        with self.assertRaisesRegex(ValueError, "exactly SKILL.md and agents/openai.yaml"):
+            validate_skill(entry, set())
+
+    def test_leaf_flags_are_explicit_booleans(self):
+        for flag in ("", "disable-model-invocation: false\n", "disable-model-invocation: yes\n",
+                     "disable-model-invocation: 'true'\n", "disable-model-invocation: 1\n"):
+            entry, _ = self.write_skill(flag=flag)
+            with self.subTest(flag=flag), self.assertRaisesRegex(ValueError, "disable-model-invocation"):
+                validate_skill(entry, set())
+        for metadata in ("{}", "policy: null", "policy: {allow_implicit_invocation: true}",
+                         "policy: {allow_implicit_invocation: 'false'}",
+                         "policy: {allow_implicit_invocation: 0}",
+                         "policy: {allow_implicit_invocation: no}"):
+            entry, _ = self.write_skill(metadata=metadata)
+            with self.subTest(metadata=metadata), self.assertRaisesRegex(ValueError, "allow_implicit_invocation"):
+                validate_skill(entry, set())
+
+    def test_other_skills_leave_automatic_selection_enabled(self):
+        entry, agent = self.write_skill(name="domain", flag="", metadata="{}")
+        validate_skill(entry, set())
+        self.write_skill(name="domain", flag="disable-model-invocation: false\n",
+                         metadata="policy: {allow_implicit_invocation: true}")
+        validate_skill(entry, set())
+        agent.write_text("policy: {allow_implicit_invocation: false}")
+        with self.assertRaisesRegex(ValueError, "allow_implicit_invocation must be true"):
+            validate_skill(entry, set())
+        self.write_skill(name="domain", metadata="{}")
+        with self.assertRaisesRegex(ValueError, "disable-model-invocation must be false"):
+            validate_skill(entry, set())

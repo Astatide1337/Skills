@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[2] / 'skills/follow-instructions/scripts/knowledge-smoke.py'
+SCRIPT = Path(__file__).resolve().parents[2] / 'scripts/knowledge-smoke.py'
 FAKE = '''#!/usr/bin/env python3
 import json, os, pathlib, sys
 args = sys.argv[1:]

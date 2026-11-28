@@ -319,5 +319,4 @@ check. Do not repeat unchanged attempts or invent completion.
 
 ## Execution boundary
 
-Apply the shared [execution boundary](../follow-instructions/references/principles/authority-and-claims.md#execution-boundary).
-The restrictions above still apply; this skill grants no additional permission.
+Apply governing user, project and runtime permissions to each action.

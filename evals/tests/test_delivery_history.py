@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[2] / 'skills/follow-instructions/scripts/delivery-history.py'
+SCRIPT = Path(__file__).resolve().parents[2] / 'scripts/delivery-history.py'
 
 
 def record(task='t1', **changes):

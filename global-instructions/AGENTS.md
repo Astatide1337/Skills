@@ -45,10 +45,30 @@
 - For who I am and cross-project decisions, read the [wiki decisions](https://github.com/Astatide1337/astatide-wiki/tree/main/content/decisions).
 - Skills describes how to work; each repository's `AGENTS.md` supplies its local rules.
 - Enforce rules in types, lint, tests or CI when those tools can check them.
+
+## Delegation and review
+
 - For delegated engineering work, select an available model and reasoning level
-  suited to the role using `follow-instructions`' agent-selection policy. Honor
-  explicit model, provider, effort and spending constraints. Keep parent-session
-  and global settings unchanged; do not silently switch after a failed dispatch.
+  suited to the role. Honor explicit model, provider, effort and spending
+  constraints. Keep parent-session and global settings unchanged; do not
+  silently switch after a failed dispatch. Use supported runtime discovery to
+  confirm the model, effort and tools. Choose the least costly capable worker
+  at appropriate effort and record the actual dispatch. Use standard speed
+  unless I authorize a faster tier. The parent owns consequential decisions,
+  integration and final acceptance.
+- For independent review, honor a named reviewer without substitution.
+  Otherwise choose a model different from the implementer's in this order:
+  Claude, OpenCode free, OpenCode NVIDIA NIM. Respect runtime limits and
+  repository data rules. If all permitted different-model options are
+  unavailable or exhausted, document why and use a fresh same-model reviewer
+  if supported. Follow that order on quota or capability failures and record
+  fallback attempts and the actual reviewer. Fix a bad brief or failed check
+  within the current task.
+- Require independent review for approved substantial changes and changes with
+  material trust, data, concurrency, public-contract, evaluator or authority
+  risks. Require a returned verdict on the actual artifact and refresh review
+  for affected repairs. Keep review pending when unavailable. Self-review and
+  a review request alone do not satisfy this requirement.
 
 ## Kubernetes and OpenShift
 

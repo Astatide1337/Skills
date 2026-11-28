@@ -1,8 +1,7 @@
 # Performance review checklist
 
 Use this checklist for a suspected performance regression. For measured diagnosis, use the
-[performance playbook](../../follow-instructions/playbooks/performance.md);
-for controlled optimization, use [hillclimb](../../hillclimb/SKILL.md).
+Optimize playbook in `skill:follow-instructions` or `skill:hillclimb` for a standalone procedure.
 
 For each suspected regression, record the affected operation, workload, and
 observable metric. Check:

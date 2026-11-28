@@ -19,8 +19,7 @@ A diagram cannot replace a missing ownership decision.
    Use `how` for an unclear call flow and `why` when history constrains the design.
    Start from established interfaces and operational conventions.
 2. Write caller usage before types. For a boundary, data shape or shared-state
-   decision, apply [construction
-   decisions](../follow-instructions/references/principles/ownership-and-domain.md#construction-decisions-and-counterexamples).
+   decision, trace enforcement with `skill:principle-own-the-invariant`.
 3. Compare alternatives only when a real design choice remains. An established
    correction does not need a competing design.
 4. Check ownership, data access, validation, state transitions, recovery and the
@@ -35,9 +34,7 @@ A diagram cannot replace a missing ownership decision.
 
 When callers repeatedly coordinate a delicate operation, design the entry
 point that owns the sequence. Make module boundaries discoverable and use a
-native visibility or dependency check to enforce the allowed direction. See
-[code examples and exceptions](../follow-instructions/references/code-examples.md)
-for a migration and a legitimate low-level counterexample.
+native visibility or dependency check to enforce the allowed direction.
 
 During design and repair, ask what makes the failure possible and whether
 the system can remove that condition. Trace a real failure and a supported
@@ -45,18 +42,16 @@ alternative through the proposed change. For example, removing shared
 mutable state can eliminate a race; building once and promoting the same
 artifact can eliminate drift between tested and shipped builds. Compare
 compatibility, operational cost and the new failure modes.
-Use [the prevention procedure](../follow-instructions/references/prevent-a-defect.md)
-when a design addresses a confirmed defect.
+For a confirmed defect, test the proposed enforcement with a targeted failure
+and an allowed control.
 
 Before handing off a design, trace one successful operation and one failure
 through its signatures. For asynchronous or durable work, show who claims,
 acknowledges, fails and retries it, and which transactions can commit
 independently. Fix signatures that cannot support those sequences.
 
-For substantial feature or issue delivery, use
-[plans and authority](../follow-instructions/references/approved-plans.md).
-Update changed decisions under those rules; a new discovery alone does not
-require another approval. Design-only and small local tasks retain their scope.
+For substantial feature or issue delivery, retain the authorized outcome and
+acceptance. Record changed decisions and ask before crossing an approval gate.
 
 Use `references/rationale-template.md` when a separate decision record is needed;
 its sections are optional prompts. Read `references/design-red-flags.md` when

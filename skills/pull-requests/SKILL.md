@@ -26,7 +26,7 @@ before any remote write, including work under the delivery default below.
 
 "Draft a PR/MR" means draft the copy only. "Open a draft PR/MR" means create
 the remote draft. Run combined modes in table order. For approved delivery, retain the
-[approved-plan contract](../follow-instructions/references/approved-plans.md)
+approved plan
 and permitted actions.
 
 ## Establish the source of truth
@@ -125,8 +125,7 @@ otherwise add it immediately afterward. Preserve other assignees and fetch the
 result to confirm assignment before reporting delivery.
 
 Before publication, inspect documentation and comments in the diff as well as
-code. Apply the [documentation
-boundary](../follow-instructions/SKILL.md#documentation-boundary) and include
+code. Keep scratch material outside the checkout and include
 findings that affect review in the PR/MR body.
 
 Before every authorized push, inspect workflows for deployments or other actions
@@ -170,9 +169,8 @@ Keep three states distinct:
    watch when available: register the request and let its notification resume this
    task. Otherwise use the host CLI's supported wait/watch. A progress update is
    not task termination; avoid tight polling, identical retries and empty pushes.
-5. Before a real interruption, retain one compact continuation record using [the
-   existing checkpoint
-   guidance](../follow-instructions/references/durable-checkpoints.md). On
+5. Before a real interruption, retain one compact continuation record using
+   Autonomous run in `skill:follow-instructions`. On
    resume, inspect the current head and base, checks, discussions and files
    before acting. Use the runtime to resume; saving notes does not schedule a
    run.
@@ -184,13 +182,6 @@ Keep three states distinct:
    checks are not executed tests; record what ran and ensure engineering acceptance
    independently covers the required outcome. Keep pending or unknown checks
    visible.
-
-At substantive delivery or interruption, refresh the private
-[delivery index](../follow-instructions/references/delivery-history.md) from the
-actual task, acceptance and PR evidence. Keep later follow-up unknown until
-observed. Record in-scope corrections and unresolved work without expanding the
-PR description into a performance report. Index validity is not a readiness gate;
-failed or interrupted work still belongs in the history.
 
 Honor cancellation immediately: stop further implementation and perform only
 safe owned-resource shutdown within the remaining authority. A hard runtime or
@@ -241,8 +232,7 @@ before taking further action. Confirm the merged revision on the intended
 target and report the PR/MR link and merge commit.
 
 If the PR was one deliverable in a larger request, return its verified result
-to the parent record. Before handback, [resume the original
-scope](../follow-instructions/references/durable-checkpoints.md#return-from-a-child-task)
+to the parent record. Before handback, reread the original scope
 and take the next authorized action. Respect an explicit hold or required
 runtime yield on the affected work.
 
@@ -251,7 +241,7 @@ runtime yield on the affected work.
 For every PR/MR delivered under this policy, obtain at least one independent
 [returned review round](../code-review-and-quality/SKILL.md#returned-review-rounds).
 Select an available independent reviewer
-through [agent selection](../follow-instructions/references/agent-selection.md).
+through the global delegation and review policy.
 Generic review does not require a particular model. Preserve explicit model
 constraints and never count self-review as a substitute. Start with one
 round covering the original outcome, scope, contracts, affected callers and

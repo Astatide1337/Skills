@@ -11,8 +11,7 @@ target before relying on them.
   does not authorize a fix.
 - For a requested change, commit, push, or deployment, perform only that stage
   and its normal verification unless the user approved whole-task delivery.
-  [Approved delivery](../../follow-instructions/references/approved-plans.md)
-  continues through its recorded verification, review and publication effects;
+  Approved delivery continues through its recorded verification, review and publication effects;
   a read-only or single-stage request does not acquire that authority.
 
 ## Disposable verification and infrastructure

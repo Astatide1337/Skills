@@ -7,9 +7,8 @@ stores, drops, duplicates, reorders, or returns stale data. Use the
 [API/backend contract procedure](api-backend-contracts.md) as well when the
 failure crosses an HTTP or RPC contract. Use the
 [state and lifecycle boundaries](../../architect/references/state-and-lifecycle.md)
-for owned state, commit, retry, or cancellation decisions, and the
-[`migrate-operate` procedure](../../follow-instructions/playbooks/migrate-operate.md)
-for production-like stores or planned migrations.
+for owned state, commit, retry, or cancellation decisions, and use
+`skill:production-safety` for production-like stores or planned migrations.
 
 ## Procedure
 

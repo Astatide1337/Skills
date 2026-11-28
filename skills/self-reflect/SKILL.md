@@ -35,11 +35,10 @@ results, and the last handoff. Reconstruct only what matters:
 3. actual progress since the last checkpoint;
 4. unresolved assumptions, failures, corrections, and missing inputs.
 For approved delivery, retain the
-[approved plan](../follow-instructions/references/approved-plans.md) version and
+approved plan version and
 confirmation, changes since the previous checkpoint (including uncommitted
-work), failed approaches and unfinished checks. Use the
-existing [checkpoint](../follow-instructions/references/durable-checkpoints.md)
-fields when an interruption or stall needs a durable handoff.
+work), failed approaches and unfinished checks. Use Autonomous run in
+`skill:follow-instructions` when an interruption or stall needs a durable handoff.
 Keep the active user objective and unfinished verification gates even when a
 tool, branch, or context window changes. An empty task summary is not evidence
 that the objective ended.

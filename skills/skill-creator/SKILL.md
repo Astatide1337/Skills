@@ -46,9 +46,7 @@ stating when it applies and what evidence to use. Do not repeat an enforced
 rule as emphatic prose or create a skill for generic knowledge the agent
 already handles well.
 
-Use a temporary workspace for research, drafts and experiments. Follow the
-[documentation boundary](../follow-instructions/SKILL.md#documentation-boundary)
-when deciding what belongs in the project. A requested `SKILL.md` is a
+Use a temporary workspace for research, drafts and experiments. A requested `SKILL.md` is a
 catalog deliverable; adjacent documents need a separate purpose.
 
 ## 2. Design progressive disclosure

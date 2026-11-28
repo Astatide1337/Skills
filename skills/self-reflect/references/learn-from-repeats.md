@@ -9,8 +9,7 @@ authorize changing global instructions, checks or unrelated repositories.
 
 Name the behavior and inspect the relevant source, tool results and earlier
 occurrences. Use existing issues, reviews and task records; do not create a
-lesson ledger. The private [delivery index](../../follow-instructions/references/delivery-history.md)
-only locates those sources; its judgments cannot overrule them. Distinguish two separate occurrences from retries of one failure.
+lesson ledger. Distinguish two separate occurrences from retries of one failure.
 Respect a recorded rejection unless new evidence changes its premise.
 
 Locate the first wrong decision. An ignored rule may reflect missing context,
@@ -21,8 +20,8 @@ mistake usually needs a local correction, not a permanent workflow.
 A scope change, reopened task or review finding is not automatically a workflow
 failure. Check the request and evidence, record the cause and separate defect,
 non-defect and undetermined assessments. Preserve disagreements. At the first confirmed defect, remove the condition that permits the failure
-or enforce a check where it can be detected. Reserve prose for judgment. With the coordinator installed, use
-[prevention at its owner](../../follow-instructions/references/prevent-a-defect.md)
+or enforce a check where it can be detected. Reserve prose for judgment. Use
+`skill:principle-own-the-invariant`
 to calibrate the repair. Recurrence or a consequential
 boundary can also justify repairing the shared working method.
 
@@ -33,16 +32,13 @@ the required fact. Another sentence is useful only if it changes a decision.
 Do not build a service, ledger or general policy engine for a local correction.
 
 For a proposed repair, retain the failure evidence, affected owner, exact change,
-verification and recurring cost in the existing task record or PR. Use the
-[documentation boundary](../../follow-instructions/SKILL.md#documentation-boundary)
-for working notes. Keep source attribution in the catalog, not in agent steps.
+verification and recurring cost in the existing task record or PR. Keep working notes outside the checkout. Keep source attribution in the catalog, not in agent steps.
 
 ## Apply and verify
 
 Reuse explicit authorization for the affected workflow. If it is outside the
 approved scope or requires a new permission, prepare the concrete change and
-ask for that decision while continuing independent work. Follow
-[plans and authority](../../follow-instructions/references/approved-plans.md).
+ask for that decision while continuing independent work.
 Reflection alone supplies no additional permission.
 
 Exercise the original failure and a different valid result. When changing an

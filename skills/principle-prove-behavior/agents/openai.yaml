@@ -1,0 +1,4 @@
+interface:
+  display_name: "Prove behavior"
+policy:
+  allow_implicit_invocation: false

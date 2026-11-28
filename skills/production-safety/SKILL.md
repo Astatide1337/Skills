@@ -101,10 +101,8 @@ the supplied evidence, label live topology and identity as unknown, and list
 the exact read-only commands an authorized operator would run later. Never
 turn a failed probe into evidence that a production dependency is absent.
 
-Apply the [pre-action
-rule](../follow-instructions/references/principles/authority-and-claims.md#observe-before-changing-state)
-before operational changes. Tests, setup, previews and local processes can write
-to shared backing resources. Verify target identity and isolation before schema
+Tests, setup, previews and local processes can write to shared backing
+resources. Verify target identity and isolation before schema
 synchronization, seed/reset, cleanup or bulk replacement; do not infer
 disposability from a dev/test name or an available connection.
 Use supported read-only status, dry run or configuration inspection to identify
@@ -247,6 +245,4 @@ Report the evidence and ask for the missing decision rather than guessing.
 
 ## Execution boundary
 
-Apply the shared [execution
-boundary](../follow-instructions/references/principles/authority-and-claims.md#execution-boundary).
-The restrictions above still apply; this skill grants no additional permission.
+Apply the governing user, project and runtime permissions to each action.

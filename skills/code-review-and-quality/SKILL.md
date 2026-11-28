@@ -46,17 +46,14 @@ A cleanup request permits scoped edits; a review request permits findings.
 For cleanup, use [behavior-preserving simplification](references/behavior-preserving-simplification.md)
 and keep correctness repairs distinct. Do not turn a cleanup into a redesign.
 
-For an ordinary mechanical edit without
-[review-risk triggers](../follow-instructions/references/principles/authority-and-claims.md#review-risk-triggers),
+For an ordinary mechanical edit without an independent review trigger under the governing instructions,
 the coordinator's short path supplies author diff review. Load this skill when
 review is requested or the risk warrants it.
 
 ## Review the behavior and boundary
 
-1. Read the request, final diff, contracts and affected callers. For substantive
-   work read the [codebase knowledge](../follow-instructions/references/codebase-knowledge.md)
-   procedure to find an existing repository wiki for intent, owners, flows and
-   past failures; a read-only review falls back to source search when absent.
+1. Read the request, final diff, contracts and affected callers. Use current source and any existing project knowledge for intent, owners,
+   flows and past failures.
    Trivial changes do not need
    it. Inspect whether tests assert the requested outcomes and reject invalid cases.
    Tests that repeat the implementation's assumptions may share its defects. Do not
@@ -78,8 +75,7 @@ review is requested or the risk warrants it.
 3. Check structure only where it causes a defect or breaks an enforced rule:
    duplicated state that can diverge, leaky boundaries callers can misuse, unsafe
    casts that hide a type error, abstractions the change leaves half-wired. For
-   boundary/data/state changes, use [construction
-   counterexamples](../follow-instructions/references/principles/ownership-and-domain.md#construction-decisions-and-counterexamples).
+   boundary/data/state changes, use `skill:principle-own-the-invariant`.
    Propose a correction that reduces the decisions callers must make. Remove newly
    orphaned code only after checking callers and authority. Structure without a
    failure is not a finding.
@@ -131,11 +127,8 @@ head, or re-inspect the invariant when no runnable case exists.
 
 ## Independent review
 
-Apply the canonical
-[review-risk triggers](../follow-instructions/references/principles/authority-and-claims.md#review-risk-triggers).
-Approved nontrivial delivery also requires independent review under the
-[approved-plan contract](../follow-instructions/references/approved-plans.md),
-even when no generic risk trigger applies. For these changes, a separate person
+Apply the independent review requirements in the governing instructions,
+including approved substantial changes. For these changes, a separate person
 or agent must inspect the current diff and raw evidence before the integrating
 owner claims completion or recommends
 merge. Start the reviewer in a fresh context with the original request, actual
@@ -152,12 +145,11 @@ The reviewer chooses diagnostic checks and expectations independently. Hand
 context over by reference: source links, the exact revision plus uncommitted
 and untracked paths, and paths known to be missing, not a long summary. The
 reviewer runs on a different model from the implementation, selected by
-[agent selection](../follow-instructions/references/agent-selection.md), and
+the global delegation and review policy, and
 reads the sources itself. The owner resolves material findings
 and verifies the final artifact; green tests and the author's reread do not
 satisfy this gate.
-Assess changes against the approved contract and apply the authority conditions
-in [plans and authority](../follow-instructions/references/approved-plans.md).
+Assess changes against the approved contract and apply the recorded authority conditions.
 A reviewer finding does not itself require a new approval round or grant
 permission to expand scope.
 
@@ -167,7 +159,7 @@ If no reviewer is available, finish safe local work and report the gate pending.
 After edits, have the reviewer cover the affected delta and current evidence;
 repeat a full review only when that delta changes the wider conclusion.
 
-Select reviewers through [agent selection](../follow-instructions/references/agent-selection.md).
+Select reviewers through the global delegation and review policy.
 Honor a requested provider, model and settings; do not substitute when
 unavailable. Without a request, the model-difference preference and fallback
 order apply, and a same-model reviewer is acceptable only when every
@@ -177,7 +169,7 @@ the latest available Sol if none was named. Record the actual selection.
 Use supported delegation tools. Reviewers inspect and return findings; they do
 not delegate. Editing or publication requires explicit task authority. The
 parent commissions any further review needed for a worker-owned change. On quota or capability failure, follow the standing
-fallback order in agent selection without asking again.
+fallback order in the global instructions without asking again.
 
 ## Returned review rounds
 
@@ -219,10 +211,9 @@ Standalone reviews retain their requested scope.
 
 When copied code or a comment defends an exception, check its premise against
 the owner and a legitimate counterexample. For obsolete patterns or unclear
-diagnostics, use [code examples and exceptions](../follow-instructions/references/code-examples.md)
-to assess what the next contributor will copy and whether the fix is discoverable.
+diagnostics, check the supported path and whether the fix is discoverable to the next contributor.
 
-For each confirmed defect, apply [prevention at its owner](../follow-instructions/references/prevent-a-defect.md).
+For each confirmed defect, use `skill:principle-own-the-invariant`.
 In a read-only review, identify the enforcing boundary or regression and the
 control that should still pass. When implementing the repair, verify that
 evidence before closing the finding. Follow a claim in a comment, report or
@@ -251,5 +242,4 @@ explanation of a known failure leaves the finding open.
 Resolve material in-scope findings, inspect the final diff and affected checks,
 and confirm any required independent review covers the final artifact. Keep unrelated
 cleanup separate. Recommending the change does not authorize
-merging or deploying it. Apply the shared
-[execution boundary](../follow-instructions/references/principles/authority-and-claims.md#execution-boundary).
+merging or deploying it. Apply governing user, project and runtime permissions.
