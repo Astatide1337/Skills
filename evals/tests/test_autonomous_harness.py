@@ -8,6 +8,7 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -414,6 +415,27 @@ class RunTests(unittest.TestCase):
                 clean = run.redact_jsonl(record + "\n", {token})
                 self.assertNotIn(token, json.dumps(json.loads(clean)))
                 self.assertTrue(clean.endswith("\n"))
+
+    def test_carriage_return_between_records_cannot_expose_a_token(self):
+        token = "synthetic-secret-token"
+        first = '{"type":"thread.started","thread_id":"t1"}'
+        second = (
+            '{"type":"item.completed","item":{"type":"agent_message",'
+            '"text":"\\u0073ynthetic-secret-token"}}'
+        )
+        for joint in ("\r", "\r\n"):
+            with self.subTest(joint=repr(joint)):
+                saved = run.redact_jsonl(
+                    run.lf_records(first + joint + second), {token}
+                )
+                results = Path(self.enterContext(tempfile.TemporaryDirectory()))
+                (results / "trace-0.jsonl").write_text(saved)
+                (results / "timing.json").write_text(json.dumps({"timed_out": True}))
+                (results / "checks.json").write_text("[]")
+                (results / "final.md").write_text("")
+                (results / "diff.patch").write_text("")
+                self.assertNotIn(token, grade.evidence(results))
+                self.assertNotIn("\r", saved)
 
     def test_partial_record_is_a_failure_only_by_its_outer_type(self):
         cut_tool_call = (

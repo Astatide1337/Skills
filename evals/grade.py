@@ -140,7 +140,10 @@ def condense(run: Path, budget: int = 120_000) -> tuple[str, set[str]]:
     ):
         items.append(f"=== turn {trace.stem.split('-')[1]} ===")
         started: set[str] = set()
-        for line in harness.jsonl_lines(trace.read_text()):
+        # newline="": read records exactly as written; no newline translation.
+        with trace.open(encoding="utf-8", newline="") as handle:
+            text = handle.read()
+        for line in harness.jsonl_lines(text):
             event = harness.parse_event(line)
             for kind, text in codex_transcript(event, started):
                 if kind == "CALL":

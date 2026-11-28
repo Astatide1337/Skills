@@ -422,7 +422,7 @@ def redact_jsonl(text: str, secrets: set[str]) -> str:
             # Decode alternate JSON escapes before checking string content.
             clean = redact_json(event, secrets)
             if clean != event:
-                line = json.dumps(clean) + ("\r" if line.endswith("\r") else "")
+                line = json.dumps(clean)
         else:
             line = redact(line, secrets)
         lines.append(line)
@@ -452,6 +452,12 @@ def jsonl_lines(text: str) -> list[str]:
     """JSONL records are LF-delimited; str.splitlines() would also split inside a
     JSON string at Unicode separators such as U+2028/U+2029."""
     return text.split("\n")
+
+
+def lf_records(text: str) -> str:
+    """Normalize CR/CRLF to LF. A raw CR can never sit inside a valid JSON record,
+    so this only fixes boundaries, and every reader then splits records alike."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def parse_event(line: str | bytes) -> dict:
@@ -884,6 +890,7 @@ def run_agent(
             # Saving the refreshed login failed after the turn ran: classify the
             # turn first so a terminal login or usage error still stops the batch.
             copy_out_error = exc
+        stdout = lf_records(stdout)
         if copy_out_error is not None:
             # A refreshed login may be in this output but was never read back, so it
             # cannot be redacted: keep no artifacts and put no output text in any
