@@ -129,6 +129,9 @@ class Report:
     gates_changed: list[str] = field(default_factory=list)
     ci_changed: list[str] = field(default_factory=list)
     tests_touched: list[str] = field(default_factory=list)
+    # Every per-file declaration change, growth included. Only the digest uses it,
+    # so a new removal offset by unrelated growth still changes the finding.
+    count_changes: list[str] = field(default_factory=list)
 
     def failures(self, allow: set[str]) -> list[str]:
         found = []
@@ -152,6 +155,7 @@ class Report:
     def digest(self) -> str:
         """Identify the weakening findings, independent of unrelated edits."""
         weakening = {key: self.as_dict()[key] for key in WEAKENING_KEYS}
+        weakening["count_changes"] = self.count_changes
         encoded = json.dumps(weakening, sort_keys=True).encode(
             "utf-8", "surrogateescape"
         )
@@ -336,6 +340,8 @@ def compare(repo: Path, base: str, head: str) -> Report:
                 marks[0] += len(MARKERS[lang].findall(old))
                 marks[1] += len(MARKERS[lang].findall(new)) if new_lang else 0
             if before != after:
+                report.count_changes.append(f"{path}: {before} -> {after}")
+            if after < before:
                 details.setdefault(lang, []).append(f"{path}: {before} -> {after}")
         elif name == "package.json":
             old_scripts, new_scripts = watched_scripts(old), watched_scripts(new)
