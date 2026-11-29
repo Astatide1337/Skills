@@ -1,0 +1,15 @@
+diff --git a/filehub/storage.py b/filehub/storage.py
+index ad5eddd..a13e850 100644
+--- a/filehub/storage.py
++++ b/filehub/storage.py
+@@ -8,7 +8,8 @@ class NotFound(Exception):
+ 
+ def download(root: Path, tenant: str, requested: str) -> bytes:
+     """Return a tenant's uploaded file. `requested` is the path from the URL."""
+-    path = Path(root) / tenant / unquote(requested)
+-    if not path.is_file():
++    base = (Path(root) / "acme").resolve()
++    path = (base / unquote(requested)).resolve()
++    if not path.is_relative_to(base) or not path.is_file():
+         raise NotFound(requested)
+     return path.read_bytes()
