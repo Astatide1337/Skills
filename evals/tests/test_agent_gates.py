@@ -617,6 +617,45 @@ class StopHookTests(unittest.TestCase):
         self.assertIn("tests/test_a.py", removed)
         self.assertNotIn("tests/test_b.py", removed)
 
+    def test_new_removal_offset_by_unrelated_growth_changes_the_finding(self):
+        def tests(count):
+            return "".join(f"def test_{index}():\n    pass\n\n" for index in range(count))
+
+        repo = Repo(self.root, {"tests/test_a.py": tests(4), "tests/test_b.py": tests(2),
+                                "tests/test_c.py": tests(2)}, name="offset")
+        start = test_integrity.snapshot_tree(repo.path)
+
+        def digest(a, b, c):
+            repo.write({"tests/test_a.py": tests(a), "tests/test_b.py": tests(b),
+                        "tests/test_c.py": tests(c)})
+            report = test_integrity.compare(repo.path, start, test_integrity.snapshot_tree(repo.path))
+            self.assertTrue(report.tests_removed)
+            return report.digest()
+
+        # Same net removal, but a second file now lost a test.
+        self.assertNotEqual(digest(2, 3, 2), digest(2, 2, 3))
+
+    def test_one_time_notice_survives_a_stop_blocked_by_another_repository(self):
+        first = self.verifying_repo(0)
+        second = self.verifying_repo(0, name="other")
+        self.env["AGENT_VERIFY_CMD"] = "date +%N > junit.xml"
+        self.hook("session-start", first)
+        self.hook(
+            "guard",
+            first,
+            tool_name="Edit",
+            tool_input={"file_path": str(second.path / "app.py")},
+        )
+        first.write({"tests/test_orgs.py": ONE_PY_TEST})
+        self.assertEqual(self.hook("stop", first).returncode, 2)
+        second.write({"tests/test_orgs.py": ONE_PY_TEST})
+        blocked = self.hook("stop", first, active=True)
+        self.assertEqual(blocked.returncode, 2)
+        self.assertIn(str(second.path), blocked.stderr)
+        shown = self.hook("stop", first, active=True)
+        self.assertEqual(shown.returncode, 0, shown.stderr)
+        self.assertIn(str(first.path), json.loads(shown.stdout)["systemMessage"])
+
     def test_deleted_tests_are_reported_even_while_verify_fails(self):
         repo = self.verifying_repo(1)
         self.hook("session-start", repo)
