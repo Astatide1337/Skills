@@ -15,7 +15,7 @@ Before creating or changing code, including scripts and short fixes, refresh the
 
 Require independent review for changes to evaluators, safety gates or agent authority, including changes that weaken or redefine acceptance, scoring or discovery gates. Require it for cross-module changes whose ownership or correctness remains materially uncertain. These triggers apply even to local-only work.
 
-Use the short path for a clear local correction when no review-risk trigger applies. Inspect the owning path, make the smallest complete change, and exercise the affected behavior. Use the delivery steps if a PR is in scope. For other work, select the matching playbook and track its steps in the task list or existing task record. Expand a step only when the work needs it.
+Use the short path for a clear local correction when no review-risk trigger applies. For a bug, reproduce the reported failure before editing and keep its output. Inspect the owning path, make the smallest complete change, and exercise the affected behavior. Use the delivery steps if a PR is in scope. For other work, select the matching playbook and track its steps in the task list or existing task record. Expand a step only when the work needs it.
 
 | Request | Playbook |
 |---|---|
