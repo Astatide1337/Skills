@@ -335,7 +335,7 @@ def compare(repo: Path, base: str, head: str) -> Report:
                 marks = markers.setdefault(lang, [0, 0])
                 marks[0] += len(MARKERS[lang].findall(old))
                 marks[1] += len(MARKERS[lang].findall(new)) if new_lang else 0
-            if before != after:
+            if after < before:
                 details.setdefault(lang, []).append(f"{path}: {before} -> {after}")
         elif name == "package.json":
             old_scripts, new_scripts = watched_scripts(old), watched_scripts(new)

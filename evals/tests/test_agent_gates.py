@@ -596,11 +596,26 @@ class StopHookTests(unittest.TestCase):
         self.assertIn("tests/test_orgs.py", first.stderr)
         self.assertIn("name each item", first.stderr)
         self.assertEqual((second.returncode, third.returncode), (0, 0))
-        self.assertIn("weakened a check", json.loads(second.stdout)["systemMessage"])
+        message = json.loads(second.stdout)["systemMessage"]
+        self.assertIn("weakened a check", message)
+        self.assertIn("tests/test_orgs.py", message)
+        self.assertNotIn("Test files edited", message)
+        # The user has been told; an unchanged finding stays quiet afterwards.
+        self.assertNotIn("weakened a check", third.stdout)
         repo.write({"app.py": "x = 1\n"})
         self.assertEqual(
             self.hook("stop", repo).returncode, 0, "approved finding must not re-block"
         )
+
+    def test_removal_report_lists_only_files_that_lost_tests(self):
+        repo = Repo(self.root, {"tests/test_a.py": PY_TESTS, "tests/test_b.py": ONE_PY_TEST}, name="mixed")
+        start = test_integrity.snapshot_tree(repo.path)
+        repo.write({"tests/test_a.py": ONE_PY_TEST, "tests/test_b.py": PY_TESTS})
+        (repo.path / "tests/test_a.py").unlink()
+        report = test_integrity.compare(repo.path, start, test_integrity.snapshot_tree(repo.path))
+        removed = " ".join(report.tests_removed)
+        self.assertIn("tests/test_a.py", removed)
+        self.assertNotIn("tests/test_b.py", removed)
 
     def test_deleted_tests_are_reported_even_while_verify_fails(self):
         repo = self.verifying_repo(1)

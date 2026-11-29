@@ -433,7 +433,13 @@ def check_repository(
     if weakened and verify_ok is not False:
         digest = report.digest()
         if digest in state["acknowledged"]:
-            notices.append(f"{root}: this session weakened a check.\n{rendered}")
+            noted = f"{digest}:noted"
+            if noted not in state["acknowledged"]:
+                state["acknowledged"].append(noted)
+                summary = "; ".join(
+                    report.tests_removed + report.markers_added + report.gates_changed
+                )
+                notices.append(f"{root}: this session weakened a check ({summary}).")
         else:
             state["acknowledged"].append(digest)
             blocks.append(f"{root}:\n{rendered}\n\n{INTEGRITY_GUIDANCE}")
