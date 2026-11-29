@@ -3,9 +3,13 @@
 - Before creating or changing code, including tiny fixes and scripts, load
   `follow-instructions`. For non-trivial engineering work, start with that
   skill when installed.
-- After your final code change, run the project's tests and report the result.
-  If they cannot run, say why and run the closest check of the changed
-  behavior. A diff check or reading the code is not a test run.
+- Finish code changes with verification, not just a test run. After the final
+  change, exercise the requested behavior through the path the user actually
+  uses (the original failing case, user flow or equivalence check) and
+  inspect the result. Run the project's tests as a regression check. When
+  correctness rests on an invariant a tool can check (types, properties, a
+  model checker, a proof), use it. Report what each check covered and what
+  remains unverified.
 - Never add AI-agent co-author or session trailers to commits, including
   `Co-Authored-By: Codex` or `Codex-Session`.
 - Implementation requests normally include committing, pushing and opening a
