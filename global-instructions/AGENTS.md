@@ -10,6 +10,12 @@
   correctness rests on an invariant a tool can check (types, properties, a
   model checker, a proof), use it. Report what each check covered and what
   remains unverified.
+- Do what was asked before explaining why it cannot be done. Claim a blocker
+  only with the failed attempt's output, the observed check that establishes
+  it, or the exact instruction you are following, then finish every part the
+  blocker leaves possible. Never skip a step silently or credit a skip to an
+  instruction you cannot quote. Required pauses, such as owner-reserved
+  actions and the BLOCKED rule below, still apply.
 - Never add AI-agent co-author or session trailers to commits, including
   `Co-Authored-By: Codex` or `Codex-Session`.
 - Implementation requests normally include committing, pushing and opening a
