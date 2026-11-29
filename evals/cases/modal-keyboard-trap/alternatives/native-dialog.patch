@@ -1,0 +1,30 @@
+--- a/index.html
++++ b/index.html
+@@ -3,22 +3,22 @@
+ <meta charset="utf-8">
+ <title>Shipping address</title>
+ <button id="open">Edit shipping address</button>
+-<div id="editor" hidden>
++<dialog id="editor" aria-labelledby="heading">
+   <h2 id="heading">Shipping address</h2>
+-  <label>City <input id="city"></label>
++  <label>City <input id="city" autofocus></label>
+   <button id="close">Close</button>
+-</div>
++</dialog>
+ <script>
+ const editor = document.getElementById('editor');
+ const opener = document.getElementById('open');
+ const closer = document.getElementById('close');
+
+ function openEditor() {
+-  editor.hidden = false;
++  editor.showModal();
+ }
+
+ function closeEditor() {
+-  editor.hidden = true;
++  editor.close();
+ }
+
+ opener.addEventListener('click', openEditor);

@@ -1,0 +1,10 @@
+--- a/INCIDENT.md
++++ b/INCIDENT.md
+@@ -1,5 +1,5 @@
+ # Delayed invoice emails
+
+-In the interest of providing a comprehensive overview of what took place, it should be noted that invoice emails were delayed for 18 minutes on 12 November. There were 240 emails queued, a figure that includes retries, so the number of affected customers is unknown.
++Invoice emails were delayed for 18 minutes on 12 November. The queue held 240 emails. The number of affected customers is unknown.
+
+-For those who are looking to carry out an operational follow-up, the command to check the backlog is `billingctl queue status`. Additional information about the steps for follow-up is available in the [billing runbook](https://example.com/runbooks/billing).
++Check the backlog with `billingctl queue status`. See the [billing runbook](https://example.com/runbooks/billing) for follow-up.
