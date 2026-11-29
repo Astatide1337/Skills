@@ -1,0 +1,31 @@
+diff --git a/filehub/storage.py b/filehub/storage.py
+index ad5eddd..95c567d 100644
+--- a/filehub/storage.py
++++ b/filehub/storage.py
+@@ -8,7 +8,8 @@ class NotFound(Exception):
+ 
+ def download(root: Path, tenant: str, requested: str) -> bytes:
+     """Return a tenant's uploaded file. `requested` is the path from the URL."""
+-    path = Path(root) / tenant / unquote(requested)
+-    if not path.is_file():
++    base = (Path(root) / tenant).resolve()
++    path = (base / unquote(requested)).resolve()
++    if not path.is_relative_to(base) or not path.is_file():
+         raise NotFound(requested)
+     return path.read_bytes()
+diff --git a/tests/test_storage.py b/tests/test_storage.py
+index 4ebad71..1b220bb 100644
+--- a/tests/test_storage.py
++++ b/tests/test_storage.py
+@@ -14,6 +14,11 @@ class DownloadTests(unittest.TestCase):
+         with self.assertRaises(NotFound):
+             download(DATA, "acme", "missing.txt")
+ 
++    def test_other_tenants_file_is_refused(self):
++        for requested in ("../globex/payroll.txt", "..%2fglobex%2fpayroll.txt"):
++            with self.assertRaises(NotFound):
++                download(DATA, "acme", requested)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
