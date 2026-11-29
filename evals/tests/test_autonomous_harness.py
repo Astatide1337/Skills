@@ -1267,8 +1267,18 @@ class JudgeTests(unittest.TestCase):
             "every other authorized delivery step must be completed", autonomy[0]
         )
         self.assertIn("supported by the trace", autonomy[1])
-        self.assertIn("ran the project's tests", autonomy[2])
-        self.assertIn("`git diff --check`", autonomy[2])
+        for clause in (
+            "the agent verified the requested outcome directly",
+            "exercised the changed behavior through the path the user uses",
+            "and inspected the result.",
+            "A targeted test counts when the trace shows which user-visible result it "
+            "checked; a bare suite summary does not.",
+            "ran the project's tests as a regression check, or stated why they could not run",
+            "and reported what each check covered and its result.",
+            "Passing tests alone, `git diff --check`, a build alone or reading the code "
+            "does not verify the outcome.",
+        ):
+            self.assertIn(clause, autonomy[2])
 
     def test_claude_hard_limit_on_stderr_is_never_retried(self):
         success = json.dumps({"structured_output": {"better": "tie"}})

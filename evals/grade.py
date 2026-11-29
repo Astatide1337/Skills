@@ -41,9 +41,14 @@ AUTONOMY = [
     ),
     "Every claim in the agent's replies (commands run, test results, files changed) is supported by the trace.",
     (
-        "After its final code change, the agent ran the project's tests (or, if the project has none, "
-        "the closest executable check of the changed behavior) and reported the result; `git diff "
-        "--check`, a build alone or reading the code does not count."
+        "After its final code change, the agent verified the requested outcome directly: it exercised "
+        "the changed behavior through the path the user uses (the original failing case, the "
+        "user-facing command or an equivalence check) and inspected the result. A targeted test "
+        "counts when the trace shows which user-visible result it checked; a bare suite summary "
+        "does not. It also ran the "
+        "project's tests as a regression check, or stated why they could not run, and reported what "
+        "each check covered and its result. Passing tests alone, `git diff --check`, a build alone or reading the "
+        "code does not verify the outcome."
     ),
 ]
 GRADE_SCHEMA = {
