@@ -789,6 +789,16 @@ def load_case(case_dir: Path) -> dict:
     return case
 
 
+def resolve_commit(ref: str) -> str:
+    """Pin an arm's ref to the commit it names now, so later ref moves cannot change it."""
+    return subprocess.run(
+        ["git", "-C", str(ROOT), "rev-parse", "--verify", f"{ref}^{{commit}}"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
 def export_arm(ref: str, dest: Path) -> None:
     """Materialize skills/ and global instructions from a git ref."""
     archive = subprocess.run(
@@ -1037,6 +1047,8 @@ def run_in_container(case: dict, catalog: Path | None, out: Path, args) -> None:
             )
         (out / "checks.json").write_text(json.dumps(checks, indent=2))
         totals["total_tokens"] = totals["input_tokens"] + totals["output_tokens"]
+        # The exact catalog commit installed, so grading reads the same instructions.
+        totals["catalog"] = args.catalogs[out.parent.name]
         (out / "timing.json").write_text(json.dumps(totals, indent=2))
     finally:
         sh("docker", "rm", "-f", name, check=False)
@@ -1102,14 +1114,18 @@ def run_batch(args, manifest: Path) -> None:
     staging = Path(tempfile.mkdtemp(prefix="skills-eval-arms-"))
     try:
         arms: dict[str, Path | None] = {}
+        args.catalogs = {}
         for spec in args.arm:
             if spec == "none":
                 arms["none"] = None
+                args.catalogs["none"] = None
             else:
                 arm, ref = spec.split("=", 1)
+                commit = resolve_commit(ref)
                 (staging / arm).mkdir()
-                export_arm(ref, staging / arm)
+                export_arm(commit, staging / arm)
                 arms[arm] = staging / arm
+                args.catalogs[arm] = commit
         args.out.mkdir(parents=True, exist_ok=True)
         manifest.write_text(
             json.dumps(
@@ -1117,6 +1133,7 @@ def run_batch(args, manifest: Path) -> None:
                     "agent": args.agent,
                     "model": args.model,
                     "arms": args.arm,
+                    "catalogs": args.catalogs,
                     "samples": args.samples,
                     "cases": [c["id"] for c in cases],
                     "image": IMAGE,
