@@ -368,7 +368,12 @@ def run_verify(root: Path, command: list[str] | str, *, input_data: bytes | None
 
 
 def check_repository(
-    root: Path, state: dict, started: str, blocks: list, notices: list
+    root: Path,
+    state: dict,
+    started: str,
+    blocks: list,
+    notices: list,
+    noted: list | None = None,
 ) -> None:
     start_tree, note = start_for(state, root, started)
     if note:
@@ -409,6 +414,9 @@ def check_repository(
         verify_ok = False
         state["given_up"].append(current)
         integrity = f"\n\n{rendered}" if weakened else ""
+        if weakened and noted is not None:
+            # The full report goes to the user here; later stops need not repeat it.
+            noted.append(f"{root}#{report.digest()}:noted")
         notices.append(
             f"{root}: `{shown}` still fails after {MAX_FAILED_STOPS} attempts. "
             f"The work is not verified; review it before relying on it.{integrity}"
@@ -428,12 +436,21 @@ def check_repository(
                 f"{MAX_FAILED_STOPS}).\n\n{tail(output)}{integrity}\n\n{VERIFY_GUIDANCE}"
             )
             if weakened:
-                state["acknowledged"].append(report.digest())
+                state["acknowledged"].append(f"{root}#{report.digest()}")
 
     if weakened and verify_ok is not False:
-        digest = report.digest()
+        # Acknowledgment is per repository: the same relative change elsewhere is new.
+        digest = f"{root}#{report.digest()}"
         if digest in state["acknowledged"]:
-            notices.append(f"{root}: this session weakened a check.\n{rendered}")
+            marker = f"{digest}:noted"
+            if marker not in state["acknowledged"]:
+                # Recorded by the caller only when the notice is actually emitted.
+                if noted is not None:
+                    noted.append(marker)
+                summary = "; ".join(
+                    report.tests_removed + report.markers_added + report.gates_changed
+                )
+                notices.append(f"{root}: this session weakened a check ({summary}).")
         else:
             state["acknowledged"].append(digest)
             blocks.append(f"{root}:\n{rendered}\n\n{INTEGRITY_GUIDANCE}")
@@ -463,16 +480,20 @@ def handle_stop(payload: dict) -> int:
     started = session_started(payload, state)
     blocks: list[str] = []
     notices: list[str] = []
+    noted: list[str] = []
     try:
         for root in roots:
-            check_repository(root, state, started, blocks, notices)
+            check_repository(root, state, started, blocks, notices, noted)
     finally:
         save_state(session, state)
     if blocks:
         print("\n\n---\n\n".join(blocks), file=sys.stderr)
         return 2
     if notices:
-        print(json.dumps({"systemMessage": "Agent gates:\n" + "\n".join(notices)}))
+        print(json.dumps({"systemMessage": "Agent gates:\n" + "\n".join(notices)}), flush=True)
+        # Record one-time notices only after they were actually written.
+        state["acknowledged"].extend(noted)
+        save_state(session, state)
     return 0
 
 

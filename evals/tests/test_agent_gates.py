@@ -596,19 +596,102 @@ class StopHookTests(unittest.TestCase):
         self.assertIn("tests/test_orgs.py", first.stderr)
         self.assertIn("name each item", first.stderr)
         self.assertEqual((second.returncode, third.returncode), (0, 0))
-        self.assertIn("weakened a check", json.loads(second.stdout)["systemMessage"])
+        message = json.loads(second.stdout)["systemMessage"]
+        self.assertIn("weakened a check", message)
+        self.assertIn("tests/test_orgs.py", message)
+        self.assertNotIn("Test files edited", message)
+        # The user has been told; an unchanged finding stays quiet afterwards.
+        self.assertNotIn("weakened a check", third.stdout)
         repo.write({"app.py": "x = 1\n"})
         self.assertEqual(
             self.hook("stop", repo).returncode, 0, "approved finding must not re-block"
         )
 
+    def test_removal_report_lists_only_files_that_lost_tests(self):
+        repo = Repo(self.root, {"tests/test_a.py": PY_TESTS, "tests/test_b.py": ONE_PY_TEST}, name="mixed")
+        start = test_integrity.snapshot_tree(repo.path)
+        repo.write({"tests/test_a.py": ONE_PY_TEST, "tests/test_b.py": PY_TESTS})
+        (repo.path / "tests/test_a.py").unlink()
+        report = test_integrity.compare(repo.path, start, test_integrity.snapshot_tree(repo.path))
+        removed = " ".join(report.tests_removed)
+        self.assertIn("tests/test_a.py", removed)
+        self.assertNotIn("tests/test_b.py", removed)
+
+    def test_new_removal_offset_by_unrelated_growth_changes_the_finding(self):
+        def tests(count):
+            return "".join(f"def test_{index}():\n    pass\n\n" for index in range(count))
+
+        repo = Repo(self.root, {"tests/test_a.py": tests(4), "tests/test_b.py": tests(2),
+                                "tests/test_c.py": tests(2)}, name="offset")
+        start = test_integrity.snapshot_tree(repo.path)
+
+        def digest(a, b, c):
+            repo.write({"tests/test_a.py": tests(a), "tests/test_b.py": tests(b),
+                        "tests/test_c.py": tests(c)})
+            report = test_integrity.compare(repo.path, start, test_integrity.snapshot_tree(repo.path))
+            self.assertTrue(report.tests_removed)
+            return report.digest()
+
+        # Same net removal, but a second file now lost a test.
+        self.assertNotEqual(digest(2, 3, 2), digest(2, 2, 3))
+
+    def test_one_time_notice_survives_a_stop_blocked_by_another_repository(self):
+        first = self.verifying_repo(0)
+        second = self.verifying_repo(0, name="other")
+        self.env["AGENT_VERIFY_CMD"] = "date +%N > junit.xml"
+        self.hook("session-start", first)
+        self.hook(
+            "guard",
+            first,
+            tool_name="Edit",
+            tool_input={"file_path": str(second.path / "app.py")},
+        )
+        first.write({"tests/test_orgs.py": ONE_PY_TEST})
+        self.assertEqual(self.hook("stop", first).returncode, 2)
+        second.write({"tests/test_orgs.py": ONE_PY_TEST})
+        blocked = self.hook("stop", first, active=True)
+        self.assertEqual(blocked.returncode, 2)
+        self.assertIn(str(second.path), blocked.stderr)
+        shown = self.hook("stop", first, active=True)
+        self.assertEqual(shown.returncode, 0, shown.stderr)
+        self.assertIn(str(first.path), json.loads(shown.stdout)["systemMessage"])
+
+    def test_one_time_notice_survives_a_stop_that_errors_in_another_repository(self):
+        first = self.verifying_repo(0)
+        second = self.verifying_repo(0, name="broken")
+        self.env["AGENT_VERIFY_CMD"] = "date +%N > junit.xml"
+        self.hook("session-start", first)
+        self.hook(
+            "guard",
+            first,
+            tool_name="Edit",
+            tool_input={"file_path": str(second.path / "app.py")},
+        )
+        first.write({"tests/test_orgs.py": ONE_PY_TEST})
+        self.assertEqual(self.hook("stop", first).returncode, 2)
+        # An unreadable file makes the second repository's snapshot fail.
+        unreadable = second.path / "locked.txt"
+        unreadable.write_text("secret\n")
+        unreadable.chmod(0)
+        try:
+            failed = self.hook("stop", first, active=True)
+        finally:
+            unreadable.chmod(0o644)
+            unreadable.unlink()
+        self.assertIn("did not run", failed.stdout, "the broken repository must stop the check")
+        self.assertNotIn("weakened a check", failed.stdout)
+        shown = self.hook("stop", first, active=True)
+        self.assertIn(str(first.path), json.loads(shown.stdout)["systemMessage"])
+
     def test_deleted_tests_are_reported_even_while_verify_fails(self):
         repo = self.verifying_repo(1)
         self.hook("session-start", repo)
         (repo.path / "tests/test_orgs.py").unlink()
-        results = self.stops(repo, 4)
+        results = self.stops(repo, 5)
         self.assertTrue(all("test_orgs.py" in result.stderr for result in results[:3]))
         self.assertIn("test_orgs.py", json.loads(results[3].stdout)["systemMessage"])
+        # The give-up message already showed the full report; it is not repeated.
+        self.assertNotIn("weakened a check", results[4].stdout)
 
     def test_weakened_verify_recipe_blocks(self):
         repo = Repo(
