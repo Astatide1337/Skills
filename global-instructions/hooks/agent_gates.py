@@ -414,6 +414,9 @@ def check_repository(
         verify_ok = False
         state["given_up"].append(current)
         integrity = f"\n\n{rendered}" if weakened else ""
+        if weakened and noted is not None:
+            # The full report goes to the user here; later stops need not repeat it.
+            noted.append(f"{root}#{report.digest()}:noted")
         notices.append(
             f"{root}: `{shown}` still fails after {MAX_FAILED_STOPS} attempts. "
             f"The work is not verified; review it before relying on it.{integrity}"
@@ -482,14 +485,15 @@ def handle_stop(payload: dict) -> int:
         for root in roots:
             check_repository(root, state, started, blocks, notices, noted)
     finally:
-        if not blocks:
-            state["acknowledged"].extend(noted)
         save_state(session, state)
     if blocks:
         print("\n\n---\n\n".join(blocks), file=sys.stderr)
         return 2
     if notices:
         print(json.dumps({"systemMessage": "Agent gates:\n" + "\n".join(notices)}))
+        # Record one-time notices only after they were actually shown.
+        state["acknowledged"].extend(noted)
+        save_state(session, state)
     return 0
 
 

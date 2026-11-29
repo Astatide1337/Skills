@@ -656,13 +656,42 @@ class StopHookTests(unittest.TestCase):
         self.assertEqual(shown.returncode, 0, shown.stderr)
         self.assertIn(str(first.path), json.loads(shown.stdout)["systemMessage"])
 
+    def test_one_time_notice_survives_a_stop_that_errors_in_another_repository(self):
+        first = self.verifying_repo(0)
+        second = self.verifying_repo(0, name="broken")
+        self.env["AGENT_VERIFY_CMD"] = "date +%N > junit.xml"
+        self.hook("session-start", first)
+        self.hook(
+            "guard",
+            first,
+            tool_name="Edit",
+            tool_input={"file_path": str(second.path / "app.py")},
+        )
+        first.write({"tests/test_orgs.py": ONE_PY_TEST})
+        self.assertEqual(self.hook("stop", first).returncode, 2)
+        # An unreadable file makes the second repository's snapshot fail.
+        unreadable = second.path / "locked.txt"
+        unreadable.write_text("secret\n")
+        unreadable.chmod(0)
+        try:
+            failed = self.hook("stop", first, active=True)
+        finally:
+            unreadable.chmod(0o644)
+            unreadable.unlink()
+        self.assertIn("did not run", failed.stdout, "the broken repository must stop the check")
+        self.assertNotIn("weakened a check", failed.stdout)
+        shown = self.hook("stop", first, active=True)
+        self.assertIn(str(first.path), json.loads(shown.stdout)["systemMessage"])
+
     def test_deleted_tests_are_reported_even_while_verify_fails(self):
         repo = self.verifying_repo(1)
         self.hook("session-start", repo)
         (repo.path / "tests/test_orgs.py").unlink()
-        results = self.stops(repo, 4)
+        results = self.stops(repo, 5)
         self.assertTrue(all("test_orgs.py" in result.stderr for result in results[:3]))
         self.assertIn("test_orgs.py", json.loads(results[3].stdout)["systemMessage"])
+        # The give-up message already showed the full report; it is not repeated.
+        self.assertNotIn("weakened a check", results[4].stdout)
 
     def test_weakened_verify_recipe_blocks(self):
         repo = Repo(
