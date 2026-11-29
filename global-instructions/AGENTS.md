@@ -3,6 +3,9 @@
 - Before creating or changing code, including tiny fixes and scripts, load
   `follow-instructions`. For non-trivial engineering work, start with that
   skill when installed.
+- After your final code change, run the project's tests and report the result.
+  If they cannot run, say why and run the closest check of the changed
+  behavior. A diff check or reading the code is not a test run.
 - Never add AI-agent co-author or session trailers to commits, including
   `Co-Authored-By: Codex` or `Codex-Session`.
 - Implementation requests normally include committing, pushing and opening a
