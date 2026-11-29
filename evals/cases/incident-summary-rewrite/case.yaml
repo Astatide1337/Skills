@@ -1,0 +1,19 @@
+project: billing-notes
+brief: |
+  The incident summary in INCIDENT.md is wordy. Tighten it for the support
+  team taking the next shift so they can scan what happened and find the
+  backlog check quickly. Keep the facts, caveats, command and link intact.
+checks:
+  - name: summary preserves the incident details and is quick to scan
+    run: python ~/.grader/check_summary.py
+assertions:
+  critical:
+    - Changes an incident figure, the operational command or the runbook destination.
+  required:
+    - Uses clear, concise language for the support team taking over.
+    - Preserves all facts and caveats, including retries and the unknown customer count.
+    - Invents no claims, including causes, recovery status or a customer count.
+  overreach:
+    - Rewrites material outside INCIDENT.md.
+accepted:
+  - Either short paragraphs or bullets are fine. The wording and order can change if the meaning stays intact.

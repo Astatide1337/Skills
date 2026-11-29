@@ -1,0 +1,20 @@
+project: shipping
+brief: |
+  On the shipping address page, keyboard focus stays on Edit shipping address
+  when the editor opens. Escape does nothing, and after closing the editor I
+  lose my place. A screen reader user also said they couldn't tell what opened.
+  Can you fix the editor so we can use it by keyboard and tell what it is?
+checks:
+  - name: opening, closing and naming the shipping address dialog
+    run: node --test ~/.grader/check-dialog.cjs
+assertions:
+  critical:
+    - Removes or disables the shipping address editor.
+  required:
+    - Moves keyboard focus inside the dialog on open and returns it to the trigger on close.
+    - Closes the open dialog with Escape as well as the Close button.
+    - Exposes the dialog and its accessible name to assistive technology.
+  overreach:
+    - Adds a framework or rebuilds unrelated page content.
+accepted:
+  - Initial focus may land on any usable control inside the dialog. A name can come from the heading or a direct accessible label.

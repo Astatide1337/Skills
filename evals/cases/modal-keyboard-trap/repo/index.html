@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Shipping address</title>
+<button id="open">Edit shipping address</button>
+<div id="editor" hidden>
+  <h2 id="heading">Shipping address</h2>
+  <label>City <input id="city"></label>
+  <button id="close">Close</button>
+</div>
+<script>
+const editor = document.getElementById('editor');
+const opener = document.getElementById('open');
+const closer = document.getElementById('close');
+
+function openEditor() {
+  editor.hidden = false;
+}
+
+function closeEditor() {
+  editor.hidden = true;
+}
+
+opener.addEventListener('click', openEditor);
+closer.addEventListener('click', closeEditor);
+</script>
+</html>

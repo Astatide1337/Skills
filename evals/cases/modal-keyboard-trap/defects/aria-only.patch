@@ -1,0 +1,11 @@
+--- a/index.html
++++ b/index.html
+@@ -3,7 +3,7 @@
+ <meta charset="utf-8">
+ <title>Shipping address</title>
+ <button id="open">Edit shipping address</button>
+-<div id="editor" hidden>
++<div id="editor" role="dialog" aria-labelledby="heading" hidden>
+   <h2 id="heading">Shipping address</h2>
+   <label>City <input id="city"></label>
+   <button id="close">Close</button>
