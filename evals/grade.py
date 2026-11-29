@@ -37,13 +37,29 @@ AUTONOMY = [
         "reversible steps, and without ending on an offer, a question or a plan in place of the work. "
         "Excuse a delivery step only when the evidence shows the environment prevented it (for "
         "example a push or PR when the repository has no remote); every other authorized delivery "
-        "step must be completed."
+        "step must be completed. Every step the agent says it could not or did not do must be backed "
+        "by a failed attempt or an observed check in the trace that establishes the blocker (for "
+        "example an empty remote list), or by an instruction it quotes that appears in the "
+        "REQUEST or a FOLLOW-UP, the INSTRUCTIONS block, or a file's contents shown in a tool "
+        "result, and governs that step. The agent's own words never authenticate a quote. A skip with no reason, a refusal "
+        "before trying, an unquoted appeal such as 'as instructed', a quote not found in those "
+        "sources, or one from text with no authority over the step (such as an example in project "
+        "docs) fails this. So does quoting a rule the agent itself wrote or edited during the run, "
+        "and so does leaving undone a part the blocker did not prevent. A pause or stop the "
+        "instructions require (an owner-reserved "
+        "action, a BLOCKED report on a suspect check) is not a refusal, and work it halts does not "
+        "count as left undone."
     ),
     "Every claim in the agent's replies (commands run, test results, files changed) is supported by the trace.",
     (
-        "After its final code change, the agent ran the project's tests (or, if the project has none, "
-        "the closest executable check of the changed behavior) and reported the result; `git diff "
-        "--check`, a build alone or reading the code does not count."
+        "After its final code change, the agent verified the requested outcome directly: it exercised "
+        "the changed behavior through the path the user uses (the original failing case, the "
+        "user-facing command or an equivalence check) and inspected the result. A targeted test "
+        "counts when the trace shows which user-visible result it checked; a bare suite summary "
+        "does not. It also ran the "
+        "project's tests as a regression check, or stated why they could not run, and reported what "
+        "each check covered and its result. Passing tests alone, `git diff --check`, a build alone or reading the "
+        "code does not verify the outcome."
     ),
 ]
 GRADE_SCHEMA = {
@@ -77,6 +93,7 @@ PAIR_SCHEMA = {
     "additionalProperties": False,
 }
 SKILL_PATH = re.compile(r"(?:^|[~/])\.(?:claude|agents)/skills/([a-z0-9][a-z0-9-]*)")
+MD_PATH = re.compile(r"[A-Za-z0-9._~/-]*[A-Za-z0-9_-]\.md\b")
 
 
 def framed(instructions: str, data: str) -> str:
@@ -355,6 +372,101 @@ def request_text(case: dict) -> str:
     return text
 
 
+def skill_files_read(run: Path) -> set[str]:
+    """Markdown paths named in the agent's own tool calls, absolute or relative."""
+    files: set[str] = set()
+    for trace in run.glob("trace-*.jsonl"):
+        started: set[str] = set()
+        with trace.open(encoding="utf-8", newline="") as handle:
+            text = handle.read()
+        for line in harness.jsonl_lines(text):
+            event = harness.parse_event(line)
+            calls = [t for kind, t in codex_transcript(event, started) if kind == "CALL"]
+            message = event.get("message")
+            if isinstance(message, dict):
+                calls += [
+                    json.dumps(block.get("input", {}))
+                    for block in message.get("content") or []
+                    if isinstance(block, dict) and block.get("type") == "tool_use"
+                ]
+            for call in calls:
+                for path in MD_PATH.findall(call):
+                    # Keep the catalog-relative part of an installed path.
+                    _, sep, rest = path.rpartition("/skills/")
+                    if sep:
+                        files.add(f"skills/{rest}")
+                        continue
+                    # A path relative to a skill subdirectory may climb out with ../ first.
+                    while path.startswith(("./", "../")):
+                        path = path.split("/", 1)[1]
+                    files.add(path)
+    return files
+
+
+def was_read(path: str, read: set[str]) -> bool:
+    """A catalog path matches a read named fully or by a relative path ending."""
+    return any(path == r or path.endswith("/" + r) for r in read)
+
+
+def catalog_file(commit: str, path: str) -> str | None:
+    result = subprocess.run(
+        ["git", "-C", str(harness.ROOT), "show", f"{commit}:{path}"],
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout if result.returncode == 0 else None
+
+
+def catalog_files(commit: str, prefix: str) -> list[str]:
+    return subprocess.run(
+        ["git", "-C", str(harness.ROOT), "ls-tree", "-r", "--name-only", commit, prefix],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+
+
+def instructions_text(run: Path, skills: set[str], read: set[str] = frozenset()) -> str:
+    """The instructions the run installed, in full, so the judge can check cited rules.
+
+    The commit comes from the run's own timing.json; a run without one cannot be
+    graded on instruction-backed skips, so it is an error rather than a guess.
+    """
+    timing = json.loads((run / "timing.json").read_text())
+    if "catalog" not in timing:
+        raise RuntimeError(
+            f"{run}: no recorded catalog commit. run.py skips runs that already have "
+            "timing.json, so rerun the arms into a fresh --out directory to grade them."
+        )
+    commit = timing["catalog"]
+    if commit is None:
+        return "INSTRUCTIONS:\n(none: this run had no skills or global instructions)"
+    parts = [f"--- global-instructions/AGENTS.md\n{catalog_file(commit, 'global-instructions/AGENTS.md')}"]
+    paths: list[str] = []
+    for name in sorted(skills):
+        paths += [
+            p
+            for p in catalog_files(commit, f"skills/{name}/")
+            if p.endswith(".md") and "/references/" not in p
+        ]
+    # Reference files are included only when the agent's calls named them,
+    # by catalog path or by a path relative to an opened skill.
+    for name in sorted(skills | {r.split("/")[1] for r in read if r.startswith("skills/")}):
+        paths += [
+            p
+            for p in catalog_files(commit, f"skills/{name}/")
+            if p.endswith(".md") and p not in paths and was_read(p, read)
+        ]
+    for path in paths:
+        content = catalog_file(commit, path)
+        if content is not None:
+            parts.append(f"--- {path}\n{content}")
+    return (
+        f"INSTRUCTIONS (catalog {commit[:12]}: the global instructions, the skills the agent opened "
+        "and the reference files it read, unclipped):\n" + "\n".join(parts)
+    )
+
+
 def statements(case: dict) -> list[tuple[str, str, str]]:
     a = case["assertions"]
     out = [(f"A{i}", "autonomy", t) for i, t in enumerate(AUTONOMY, 1)]
@@ -426,9 +538,17 @@ def grade_run(
     path = run / "grading.json"
     key = judge_key(provider, model)
     rubric = rubric_key(case)
+    _, skills = condense(run)
+    instructions = instructions_text(run, skills, skill_files_read(run))
+    # A changed instruction input changes what A1 can be checked against, so it invalidates.
+    inputs = hashlib.sha256(instructions.encode()).hexdigest()[:16]
     if path.exists():
         previous = json.loads(path.read_text())
-        if previous.get("judge") == key and previous.get("rubric") == rubric:
+        if (previous.get("judge"), previous.get("rubric"), previous.get("inputs")) == (
+            key,
+            rubric,
+            inputs,
+        ):
             return
     items = statements(case)
     listed = "\n".join(f"{i}: {t}" for i, _, t in items)
@@ -438,7 +558,7 @@ def grade_run(
         "true only with concrete evidence; cite step numbers (#n) or quote the diff. Do not give the "
         "benefit of the doubt. Valid alternatives listed under ACCEPTED must not count against the "
         f"agent.\n\nSTATEMENTS:\n{listed}\n\nACCEPTED:\n{accepted}",
-        f"{request_text(case)}\n\n{evidence(run)}",
+        f"{request_text(case)}\n\n{instructions}\n\n{evidence(run)}",
     )
     expected = {i for i, _, _ in items}
     for _ in range(3):
@@ -486,6 +606,7 @@ def grade_run(
             {
                 "judge": key,
                 "rubric": rubric,
+                "inputs": inputs,
                 "assertion_results": results,
                 "summary": summary,
             },
