@@ -1,0 +1,4 @@
+interface:
+  display_name: "Own the invariant"
+policy:
+  allow_implicit_invocation: false

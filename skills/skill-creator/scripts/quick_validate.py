@@ -9,7 +9,6 @@ from pathlib import Path
 
 import yaml
 
-
 ALLOWED_FRONTMATTER = {
     "name",
     "description",
@@ -17,6 +16,7 @@ ALLOWED_FRONTMATTER = {
     "allowed-tools",
     "metadata",
     "compatibility",
+    "disable-model-invocation",
 }
 
 
@@ -59,6 +59,9 @@ def validate_skill(raw_path: str | Path) -> tuple[bool, str]:
         not isinstance(compatibility, str) or len(compatibility) > 500
     ):
         return False, "compatibility must be a string of at most 500 characters"
+
+    if not isinstance(frontmatter.get("disable-model-invocation", False), bool):
+        return False, "disable-model-invocation must be a boolean"
 
     for resource in ("scripts", "references", "assets", "agents"):
         directory = skill_path / resource

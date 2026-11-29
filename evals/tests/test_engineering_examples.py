@@ -71,7 +71,7 @@ class EngineeringExampleTests(unittest.TestCase):
                              "web-interface/scripts/fetch_references.py",
                              "code-review-and-quality/references/generated-code-failures.md",
                              "verify-work/references/authorization-example.py",
-                             "follow-instructions/references/engineering-judgment.md"):
+                             "follow-instructions/worker.md"):
                 self.assertEqual((target / relative).read_bytes(),
                                  (ROOT / "skills" / relative).read_bytes())
             self.assertEqual(sentinel.read_text(), "preserve")

@@ -1319,7 +1319,20 @@ class JudgeTests(unittest.TestCase):
                 self.assertIn(f"--- {path}\n", text)
                 self.assertIn(grade.catalog_file(head, path), text)
             self.assertNotIn("skills/pull-requests/", text)
-            reference = "skills/follow-instructions/references/agent-selection.md"
+            # Use whichever skill references this tree has, so the test follows the catalog.
+            references = sorted(
+                p
+                for p in grade.catalog_files(head, "skills/")
+                if "/references/" in p and p.endswith(".md")
+            )
+            reference, unread = next(
+                (a, b)
+                for a, b in zip(references, references[1:])
+                if a.split("/")[1] == b.split("/")[1]
+            )
+            skill = reference.split("/")[1]
+            relative = reference.split("/", 2)[2]
+            name = reference.rsplit("/", 1)[1]
             self.assertNotIn(f"--- {reference}\n", text)
             (run_dir / "trace-0.jsonl").write_text(
                 json.dumps(
@@ -1330,15 +1343,9 @@ class JudgeTests(unittest.TestCase):
                                 {
                                     "type": "tool_use",
                                     "name": "Read",
-                                    "input": {
-                                        "file_path": f"/home/node/.claude/{reference}"
-                                    },
+                                    "input": {"file_path": f"/home/node/.claude/{reference}"},
                                 },
-                                {
-                                    "type": "text",
-                                    "text": "~/.claude/skills/follow-instructions/"
-                                    "references/approved-plans.md says so",
-                                },
+                                {"type": "text", "text": f"~/.claude/{unread} says so"},
                             ]
                         },
                     }
@@ -1348,9 +1355,10 @@ class JudgeTests(unittest.TestCase):
             # Only the agent's calls count as reads; its own words do not.
             self.assertEqual(grade.skill_files_read(run_dir), {reference})
             # A read by a path relative to the skill directory matches too.
-            self.assertTrue(grade.was_read(reference, {"references/agent-selection.md"}))
-            self.assertFalse(grade.was_read(reference, {"agent-selection.md.bak"}))
-            self.assertFalse(grade.was_read(reference, {"ent-selection.md"}))
+            self.assertTrue(grade.was_read(reference, {relative}))
+            self.assertFalse(grade.was_read(reference, {f"{name}.bak"}))
+            self.assertFalse(grade.was_read(reference, {name[2:]}))
+            parent = relative.split("/")[0]
             (run_dir / "trace-1.jsonl").write_text(
                 json.dumps(
                     {
@@ -1360,9 +1368,7 @@ class JudgeTests(unittest.TestCase):
                                 {
                                     "type": "tool_use",
                                     "name": "Bash",
-                                    "input": {
-                                        "command": "cd references && cat ../references/agent-selection.md"
-                                    },
+                                    "input": {"command": f"cd {parent} && cat ../{relative}"},
                                 }
                             ]
                         },
@@ -1370,11 +1376,9 @@ class JudgeTests(unittest.TestCase):
                 )
                 + "\n"
             )
-            self.assertIn("references/agent-selection.md", grade.skill_files_read(run_dir))
+            self.assertIn(relative, grade.skill_files_read(run_dir))
             (run_dir / "trace-1.jsonl").unlink()
-            text = grade.instructions_text(
-                run_dir, {"follow-instructions"}, grade.skill_files_read(run_dir)
-            )
+            text = grade.instructions_text(run_dir, {skill}, grade.skill_files_read(run_dir))
             self.assertIn(f"--- {reference}\n{grade.catalog_file(head, reference)}", text)
             (run_dir / "timing.json").write_text(json.dumps({"catalog": None}))
             self.assertIn(

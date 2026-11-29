@@ -95,9 +95,8 @@ values. Reject an artifact that contains a digest with no verifiable target.
 ## Output
 
 For planning, explain the repeated decision, proposed artifact, inputs, owner,
-failure behavior, and verification needed for this workflow. Use the planning
-format in [plans and authority](../follow-instructions/references/approved-plans.md);
-choose a table only when it makes the decision easier to compare.
+failure behavior and verification. Present substantial plans as standalone
+HTML unless the user specifies another format.
 
 For implementation, create the smallest repository-native artifact and report
 the exact commands and observed results for the focused checks above. Apply
@@ -111,7 +110,4 @@ contract or report the unresolved dependency; do not encode a guess.
 
 ## Execution boundary
 
-Apply the shared [execution
-boundary](../follow-instructions/references/principles/authority-and-claims.md#execution-boundary).
-Keep the task-specific restrictions above; this skill grants no additional
-effects.
+Apply the governing user, project and runtime permissions to each action.

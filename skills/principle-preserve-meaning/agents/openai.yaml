@@ -1,0 +1,4 @@
+interface:
+  display_name: "Preserve meaning"
+policy:
+  allow_implicit_invocation: false

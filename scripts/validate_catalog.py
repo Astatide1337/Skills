@@ -14,7 +14,7 @@ from collections import Counter
 from collections.abc import Hashable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import NoReturn
+from typing import Literal, NoReturn
 from urllib.parse import unquote
 
 import yaml
@@ -38,25 +38,20 @@ BOOTSTRAP_DEBT_SHA256 = "df112dbd9da30203a7f98fa89dc7818660030c505671b61e92bf0f0
 # terms while keeping always-visible catalog metadata compact.
 MAX_DESCRIPTION_CHARS = 200
 PLAYBOOK_NAMES = {
+    "author-instructions.md",
+    "autonomous-run.md",
     "investigate.md",
     "design.md",
     "implement.md",
-    "performance.md",
-    "migrate-operate.md",
+    "optimize.md",
+    "pr-delivery.md",
     "review.md",
-    "issues.md",
-    "document-teach.md",
-    "parallel.md",
+    "workflow.md",
 }
-PLAYBOOK_SECTIONS = (
-    "## When",
-    "## Inputs to establish",
-    "## Steps and decision points",
-    "## Failure and recovery",
-    "## Completion evidence",
-    "## Example",
-    "## Near-miss",
-)
+
+
+def strict_graph(name: str) -> bool:
+    return name == "follow-instructions" or name.startswith("principle-")
 
 
 def fail(message: str) -> NoReturn:
@@ -102,6 +97,18 @@ class UniqueKeyLoader(yaml.SafeLoader):
         self.flattened.add(node)
 
 
+# The harnesses' YAML booleans are true/false. PyYAML also resolves YAML 1.1
+# spellings such as yes/no, which can leave a flag ineffective at runtime.
+BOOL_TAG = "tag:yaml.org,2002:bool"
+UniqueKeyLoader.yaml_implicit_resolvers = {
+    key: [(tag, pattern) for tag, pattern in resolvers if tag != BOOL_TAG]
+    for key, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+UniqueKeyLoader.add_implicit_resolver(
+    BOOL_TAG, re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"), "tTfF",
+)
+
+
 def load_yaml(text: str, path: Path):
     try:
         return yaml.load(text, Loader=UniqueKeyLoader)
@@ -143,8 +150,33 @@ def validate_skill(path: Path, names: set[str]) -> str:
     body = text[match.end():]
     if len(body) >= 20_000 or len(body.splitlines()) >= 500:
         fail(f"body in {path} must be under 20,000 characters and under 500 lines")
+    validate_invocation(path, data, body)
     names.add(name)
     return body
+
+
+def validate_invocation(path: Path, data: dict, body: str) -> None:
+    package = path.parent
+    leaf = package.name.startswith("principle-")
+    agent = package / "agents/openai.yaml"
+    if leaf:
+        if not 120 <= len(body) <= 1_120:
+            fail(f"{path}: principle body must be 120–1,120 characters")
+        entries = {entry.relative_to(package).as_posix(): entry for entry in package.rglob("*")}
+        if (entries.keys() != {"SKILL.md", "agents", "agents/openai.yaml"}
+                or any(entry.is_symlink() for entry in entries.values()) or not agent.is_file()):
+            fail(f"{package}: principle must contain exactly SKILL.md and agents/openai.yaml")
+    if data.get("disable-model-invocation", False) is not leaf:
+        fail(f"{path}: disable-model-invocation must be {str(leaf).lower()}")
+
+    if agent.exists() or agent.is_symlink():
+        if not agent.resolve().is_relative_to(package.resolve()):
+            fail(f"{agent}: agent metadata resolves outside its package")
+        metadata = load_yaml(agent.read_text(encoding="utf-8"), agent)
+        policy = metadata.get("policy", {}) if isinstance(metadata, dict) else None
+        implicit = policy.get("allow_implicit_invocation", True) if isinstance(policy, dict) else None
+        if implicit is not (not leaf):
+            fail(f"{agent}: policy.allow_implicit_invocation must be {str(not leaf).lower()}")
 
 
 def validate_catalog(catalog: object, exported: set[str]) -> None:
@@ -208,8 +240,8 @@ MARKDOWN.inline.ruler.after("html_inline", "local_autolink", local_autolink)
 MARKDOWN.normalizeLink = lambda url: url
 
 
-def destinations(markdown: str) -> Iterator[tuple[str, bool]]:
-    """Extract links, images and literal code paths from markdown-it-py CommonMark.
+def destinations(markdown: str) -> Iterator[tuple[str, Literal["code", "link", "image"]]]:
+    """Extract links, images and candidate code paths from markdown-it-py CommonMark.
 
     The catalog also accepts path-shaped angle links such as <references/guide.md>.
     """
@@ -221,21 +253,21 @@ def destinations(markdown: str) -> Iterator[tuple[str, bool]]:
             if token.type in ("link_open", "link_close"):
                 in_link += 1 if token.type == "link_open" else -1
             if token.type == "code_inline":
-                if re.fullmatch(r"[^\s<>{}`$]+", code := token.content.strip(" ")):
-                    yield code, True
+                if re.fullmatch(r"[^\s`]+", code := token.content.strip(" ")):
+                    yield code, "code"
             elif token.type == "local_autolink" and not in_link:
-                yield token.content, False
+                yield token.content, "link"
             elif token.type == "link_open" and (href := token.attrGet("href")):
-                yield href, False
+                yield href, "link"
             elif token.type == "image" and (src := token.attrGet("src")):
-                yield src, False
+                yield src, "image"
 
 
 @dataclass(frozen=True)
 class FileLink:
     target: Path
     escapes: bool
-    inline_code: bool
+    markdown_link: bool
 
 
 @dataclass
@@ -244,8 +276,32 @@ class SkillGraph:
     routes: dict[Path, set[str]]
 
 
+LEAF_DESTINATION = re.compile(r"(?:https?://\S+|#\S+)\Z")
+
+
+def validate_leaf_markdown(path: Path, markdown: str) -> None:
+    """Exact rule: a principle is plain prose. It has no code (spans or blocks,
+    anywhere, including image alt text) and links only to external http(s) URLs
+    or non-empty same-page anchors."""
+
+    def walk(tokens) -> None:
+        for token in tokens:
+            if token.type in ("code_inline", "code_block", "fence"):
+                fail(f"{path}: principle must not contain inline code: `{token.content}`")
+            if token.type in ("link_open", "image", "local_autolink"):
+                destination = (token.attrGet("href") if token.type == "link_open"
+                               else token.attrGet("src") if token.type == "image"
+                               else token.content)
+                if not LEAF_DESTINATION.match(destination or ""):
+                    fail(f"{path}: principle must have no outgoing routes: {destination!r}")
+            walk(token.children or ())
+
+    walk(MARKDOWN.parse(markdown))
+
+
 def skill_links(skill_dir: Path, body: str) -> SkillGraph:
     owner = skill_dir.resolve()
+    leaf = skill_dir.name.startswith("principle-")
     paths = sorted(skill_dir.rglob("*"))
     for path in paths:
         if path.is_symlink() and not path.resolve().is_relative_to(owner):
@@ -257,18 +313,20 @@ def skill_links(skill_dir: Path, body: str) -> SkillGraph:
         if path.suffix != ".md" or not path.is_file():
             continue
         markdown = body if path == entry else path.read_text(encoding="utf-8")
+        if leaf:
+            validate_leaf_markdown(path, markdown)
         targets = set()
-        for raw, inline_code in destinations(markdown):
-            if inline_code and re.search(r"[*?\[<>{}]", raw):
-                continue
+        for raw, kind in destinations(markdown):
+            inline_code = kind == "code"
             if raw.startswith("skill:"):
                 graph.routes.setdefault(path, set()).add(raw.removeprefix("skill:"))
                 continue
             if raw.startswith("//") or URI_SCHEME.match(raw):
                 continue
-            local = unquote(re.split(r"[?#]", raw, maxsplit=1)[0])
-            if not local:
+            path_text = raw if inline_code else re.split(r"[?#]", raw, maxsplit=1)[0]
+            if not path_text or (inline_code and re.search(r"[*?\[<>{}]", path_text)):
                 continue
+            local = unquote(path_text)
             local_path = Path(local)
             candidate = path.parent / local_path
             if inline_code:
@@ -287,7 +345,7 @@ def skill_links(skill_dir: Path, body: str) -> SkillGraph:
                     continue
             target = candidate.resolve()
             targets.add(FileLink(target, local_path.is_absolute() or not target.is_relative_to(owner),
-                                 inline_code))
+                                 kind == "link"))
         graph.files[path] = targets
     return graph
 
@@ -312,6 +370,30 @@ def validate_reference_routes(skill_dir: Path, graph: SkillGraph) -> None:
              + ", ".join(str(path.relative_to(owner)) for path in sorted(missing)))
 
 
+def missing_direct_references(skill: Path, graph: SkillGraph) -> set[Path]:
+    entry = skill / "SKILL.md"
+    linked = {link.target for link in graph.files[entry] if not link.escapes and link.markdown_link}
+    return {path for path in graph.files.keys() - {entry} if path.resolve() not in linked}
+
+
+def validate_strict_files(skill: Path, graph: SkillGraph) -> None:
+    leaf = skill.name.startswith("principle-")
+    for path, targets in graph.files.items():
+        for link in sorted(targets, key=lambda link: link.target):
+            if leaf:
+                fail(f"{path}: principle must have no outgoing routes: {link.target}")
+            if link.escapes:
+                fail(f"{path}: destination escapes its package or uses an absolute path: {link.target}")
+            if not link.target.exists():
+                fail(f"{path}: missing target: {link.target}")
+            if path != skill / "SKILL.md":
+                fail(f"{path}: reference must have no local file destinations: {link.target}")
+    if leaf and graph.routes:
+        fail(f"{min(graph.routes)}: principle must have no outgoing named routes")
+    for path in sorted(missing_direct_references(skill, graph)):
+        fail(f"{skill / 'SKILL.md'}: no direct Markdown link to {path.relative_to(skill)}")
+
+
 def report_route_debt(root: Path, packages: dict[Path, SkillGraph]) -> None:
     direct = []
     named = []
@@ -332,12 +414,10 @@ def report_route_debt(root: Path, packages: dict[Path, SkillGraph]) -> None:
 
     for skill, graph in packages.items():
         entry = skill / "SKILL.md"
-        linked = {link.target for link in graph.files[entry] if not link.escapes and not link.inline_code}
-        for path in graph.files.keys() - {entry}:
-            if path.resolve() not in linked:
-                direct.append(f"no direct Markdown link: {entry.relative_to(root)} -> {path.relative_to(root)}")
+        for path in missing_direct_references(skill, graph):
+            direct.append(f"no direct Markdown link: {entry.relative_to(root)} -> {path.relative_to(root)}")
         for path, targets in graph.routes.items():
-            for name in targets:
+            for name in sorted(targets):
                 if name not in routes:
                     issue = "unknown"
                 elif name == skill.name:
@@ -346,7 +426,10 @@ def report_route_debt(root: Path, packages: dict[Path, SkillGraph]) -> None:
                     issue = "cyclic"
                 else:
                     continue
-                named.append(f"{issue} skill route: {path.relative_to(root)} -> skill:{name}")
+                detail = f"{issue} skill route: {path.relative_to(root)} -> skill:{name}"
+                if strict_graph(skill.name):
+                    fail(detail)
+                named.append(detail)
 
     print(f"Route debt (report only): {len(direct)} without direct Markdown links, {len(named)} invalid skill routes")
     for detail in sorted(direct + named):
@@ -395,6 +478,8 @@ def validate_graph_debt(
     totals = Counter()
     details = []
     for skill, graph in packages.items():
+        if strict_graph(skill.name):
+            validate_strict_files(skill, graph)
         issues = set()
         for path, targets in graph.files.items():
             source = path.relative_to(root).as_posix()
@@ -435,6 +520,72 @@ def validate_graph_debt(
         fail("\n".join(errors))
 
 
+def validate_playbook(path: Path) -> None:
+    body = path.read_bytes().decode("utf-8")
+    if len(body) > 2_400:
+        fail(f"{path}: playbook must be at most 2,400 characters")
+
+    tokens = MARKDOWN.parse(body)
+    blocks = [token for token in tokens if token.level == 0 and token.nesting != -1]
+    if ([token.type for token in blocks]
+            != ["heading_open", "paragraph_open", "ordered_list_open", "paragraph_open"]
+            or blocks[0].tag != "h1" or not tokens[1].content.strip()
+            or sum(token.type == "heading_open" and token.tag == "h1" for token in tokens) != 1):
+        fail(f"{path}: playbook needs one title, bold opening sentence, numbered steps and final Reply")
+
+    lines = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    opening_block = blocks[1]
+    opening, end = opening_block.map
+    children = tokens[tokens.index(opening_block) + 1].children or []
+    # Exact rule: one source line holding one bold span of plain text (no emphasis,
+    # HTML, code or breaks), at most 160 characters, ending in . ! or ?, with no
+    # sentence boundary (. ! ? then whitespace then an uppercase letter or digit).
+    shape = [token.type for token in children if token.type != "text" or token.content]
+    sentence = "".join(token.content for token in children if token.type == "text")
+    if (end != opening + 1 or shape != ["strong_open", "text", "strong_close"]
+            or not 2 <= len(sentence) <= 160 or not sentence.endswith((".", "!", "?"))
+            or re.search(r"[.!?]\s+[A-Z0-9]", sentence)):
+        fail(f"{path}: playbook needs one bold opening sentence")
+    for number, step in enumerate(
+        (token for token in tokens if token.type == "list_item_open" and token.level == 1), 1,
+    ):
+        start, end = step.map
+        step_text = "\n".join(lines[start:end])
+        if step.info != str(number) or not re.sub(r"^\s*\d+[.)]", "", step_text).strip():
+            fail(f"{path}: playbook needs consecutive numbered steps starting at 1")
+
+    exits = 0
+    for token in tokens:
+        if token.type != "inline" or token.level < 3:
+            continue
+        children = token.children or []
+        exits += sum(
+            start.type == "strong_open" and start.markup == "**"
+            and label.type == "text" and label.content == "Exit:" and end.type == "strong_close"
+            for start, label, end in zip(children, children[1:], children[2:])
+        )
+    if exits != 1 or body.count("**Exit:**") != 1:
+        fail(f"{path}: playbook needs exactly one **Exit:** inside a step")
+
+    reply, end = blocks[-1].map
+    if (end != reply + 1 or not re.fullmatch(r"\*\*Reply:\*\*\s+\S.*", lines[reply].strip())
+            or any(line.strip() for line in lines[end:]) or body.count("**Reply:**") != 1):
+        fail(f"{path}: playbook needs exactly one **Reply:** on the final nonblank line")
+
+
+def validate_coordinator(skill: Path, body: str) -> None:
+    if len(body) > 10_000:
+        fail(f"{skill / 'SKILL.md'}: coordinator body must be at most 10,000 characters")
+    if not (skill / "worker.md").is_file():
+        fail(f"{skill / 'SKILL.md'}: coordinator requires worker.md")
+    directory = skill / "playbooks"
+    playbooks = {path.name for path in directory.iterdir()} if directory.is_dir() else set()
+    if playbooks != PLAYBOOK_NAMES:
+        fail(f"{directory}: playbooks must be exactly {sorted(PLAYBOOK_NAMES)}, found {sorted(playbooks)}")
+    for name in sorted(playbooks):
+        validate_playbook(directory / name)
+
+
 def default_base_ref() -> str:
     if os.environ.get("GITHUB_EVENT_NAME") in ("pull_request", "pull_request_target"):
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
@@ -454,26 +605,17 @@ def main() -> None:
     skill_files = sorted(SKILLS.glob("*/SKILL.md"))
     validate_catalog(catalog, {path.relative_to(ROOT).as_posix() for path in skill_files})
     names: set[str] = set()
-    packages = {path.parent: skill_links(path.parent, validate_skill(path, names))
-                for path in skill_files}
+    packages = {}
+    for path in skill_files:
+        body = validate_skill(path, names)
+        packages[path.parent] = skill_links(path.parent, body)
+        if path.parent.name == "follow-instructions":
+            validate_coordinator(path.parent, body)
     validate_graph_debt(ROOT, packages, ROOT / "scripts/catalog-graph-debt.json",
                         base_ref=args.base_ref if args.base_ref is not None else default_base_ref())
     for skill, links in packages.items():
-        validate_reference_routes(skill, links)
-
-    coordinator = SKILLS / "follow-instructions"
-    playbooks = {path.name for path in (coordinator / "playbooks").glob("*.md")}
-    if playbooks != PLAYBOOK_NAMES:
-        fail(
-            "follow-instructions playbooks must be exactly "
-            f"{sorted(PLAYBOOK_NAMES)}, found {sorted(playbooks)}"
-        )
-    for name in sorted(PLAYBOOK_NAMES):
-        path = coordinator / "playbooks" / name
-        text = path.read_text(encoding="utf-8")
-        missing_sections = [section for section in PLAYBOOK_SECTIONS if section not in text]
-        if missing_sections:
-            fail(f"playbook {path.relative_to(ROOT)} missing sections: {missing_sections}")
+        if not strict_graph(skill.name):
+            validate_reference_routes(skill, links)
 
     print(f"validated {len(skill_files)} skills")
 

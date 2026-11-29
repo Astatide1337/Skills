@@ -1,0 +1,4 @@
+interface:
+  display_name: "Test the premise"
+policy:
+  allow_implicit_invocation: false

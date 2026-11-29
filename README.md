@@ -52,122 +52,30 @@ for each merge. Other work has standing merge approval after verification. The
 [PR procedure](skills/pull-requests/SKILL.md#apply-merge-authority) describes
 the evidence and host checks. Deployment requires separate explicit approval.
 
-Delegation follows the [model-selection policy](skills/follow-instructions/references/agent-selection.md).
-It chooses from available models and reasoning options, honors explicit user
-choices, and records the actual settings. One agent owns integration; independent
-reviewers inspect the resulting change.
-
-For substantial work, the [knowledge workflow](skills/follow-instructions/references/codebase-knowledge.md)
-uses the repository's source graph, user flows and historical fixes. Missing
-knowledge is built locally during authorized implementation; private wiki files
-stay excluded from Git. Review targets concrete bug classes and carries open
-findings across revisions. Context gathering and browser checks use economical
-capable workers; the parent owns reasoning, integration and independent review.
+The [global delegation and review rules](global-instructions/AGENTS.md#delegation-and-review)
+cover model selection, independent review and what the integrating agent owns.
 
 ## Workflow map
 
-`follow-instructions` selects a route; it does not run every skill. Solid arrows
-show continuation. Dashed arrows attach expertise only when its trigger applies.
-Skill names link to their owners in the table below.
+Open the matching playbook from [follow-instructions](skills/follow-instructions/SKILL.md).
+The coordinator loads other skills for the decisions they own. The named skills
+in the catalog remain available during the migration.
 
-```mermaid
-flowchart TD
-  follow["follow-instructions"]
-  issue["Deliver an issue"]
-  review["Review a contribution"]
-  release["Prepare a release"]
-  other["Other requested work"]
-  plan["Choose smallest complete plan"]
-  work["Perform permitted work"]
-  specialty["Choose the requested specialty"]
-  production["production-safety"]
-  architect["architect"]
-  product["product"]
-  debug["systematic-debugging"]
-  security["security-and-hardening"]
-  web["web-interface"]
-  how["how"]
-  why["why"]
-  hillclimb["hillclimb"]
-  wizard["wizard"]
-  teach["teach"]
-  html["html-artifacts"]
-  writing["writing-for-agents"]
-  creator["skill-creator"]
-  workflow["create-workflow"]
-  check["Check requested result"]
-  verify["verify-work"]
-  quality["code-review-and-quality"]
-  pr["pull-requests"]
-  reflect["self-reflect"]
-  accept{"Required outcomes established?"}
-  repair["Repair within authority"]
-  unslop["unslop"]
-  done["Return the verified result"]
-  follow --> issue
-  follow --> review
-  follow --> release
-  follow --> other
-  issue --> plan
-  plan -.->|"unclear user need or scope"| product
-  product -.->|"bounded outcome and acceptance"| plan
-  plan -.->|"unclear interfaces"| architect
-  plan --> work
-  review -->|"read-only"| quality
-  release --> production
-  production -->|"plan or authorized operation"| work
-  other --> specialty
-  work -.->|"unclear boundaries"| architect
-  architect -.->|"return to owning task"| check
-  work -.->|"unclear cause"| debug
-  debug -.->|"return to owning task"| check
-  work -.->|"trust boundary"| security
-  security -.->|"return to owning task"| check
-  work -.->|"visible UI"| web
-  web -.->|"return to owning task"| check
-  specialty -.->|"when requested"| how
-  how -.->|"check requested result"| check
-  specialty -.->|"when requested"| why
-  why -.->|"check requested result"| check
-  specialty -.->|"when requested"| hillclimb
-  hillclimb -.->|"check requested result"| check
-  specialty -.->|"when requested"| wizard
-  wizard -.->|"check requested result"| check
-  specialty -.->|"when requested"| teach
-  teach -.->|"check requested result"| check
-  specialty -.->|"when requested"| html
-  html -.->|"check requested result"| check
-  specialty -.->|"when requested"| writing
-  writing -.->|"check requested result"| check
-  specialty -.->|"when requested"| creator
-  creator -.->|"check requested result"| check
-  specialty -.->|"when requested"| workflow
-  workflow -.->|"check requested result"| check
-  work -.->|"code cleanup"| quality
-  work --> check
-  check -.->|"dedicated or consequential verification"| verify
-  verify -.->|"observed result"| check
-  check -->|"delivery change"| quality
-  quality -.->|"needed counterexample"| check
-  quality -->|"authorized delivery"| pr
-  pr -->|"current-head evidence"| accept
-  check -->|"other task"| accept
-  quality -->|"review-only findings"| accept
-  accept -->|"no"| repair
-  repair -->|"repair and recheck"| work
-  repair -.->|"repeated failure"| reflect
-  reflect -->|"changed approach"| work
-  accept -->|"yes"| done
-  accept -.->|"yes; prose needs revision"| unslop
-  unslop --> done
-```
+| Previous coordinator entry | Use now |
+| --- | --- |
+| `performance` | Optimize for measured improvement, Investigate for diagnosis. |
+| `migrate-operate` | Implement and, for multi-phase work, Autonomous run. Use `production-safety` for operational changes. |
+| `issues` | Implement for assigned issues, Investigate for read-only triage. Follow the requested issue drafting or publication boundary. |
+| `document-teach` | Investigate for explanation or teaching, Author instructions for agent-facing instructions. |
+| `parallel` and durable checkpoints | Autonomous run for continuation and the worker instructions for delegated units. |
+| Approved plans | Design for planning. Use `agent-contracts` for a substantial spec. |
+| Delivery through review | PR delivery with Review when the governing instructions require it. |
 
-Review-only work returns findings without edits or publication. Release work
-uses the owning runbook and existing authority; a plan does not authorize a
-deployment. Failed requirements return to repair, while repeated failed
-approaches use `self-reflect`. Clear local tasks use direct checks; `verify-work`
-and `unslop` apply when their triggers fit the task. Prose cleanup cannot turn
-missing evidence into a pass.
+Repository utilities live outside the installed coordinator. See the guides for
+[delivery history](scripts/delivery-history.md), [codebase knowledge](scripts/codebase-knowledge.md),
+[workspace lifecycle](scripts/workspace-lifecycle.md), and [NVIDIA model inventory](scripts/nim-models.md).
+The checkpoint and workspace audit CLIs are available at
+`python3 scripts/checkpoint.py --help` and `python3 scripts/workspace_audit.py --help`.
 
 ## Skills
 
@@ -196,19 +104,45 @@ missing evidence into a pass.
 | [self-reflect](skills/self-reflect/SKILL.md) | Recover from repeated failure and propose reusable fixes. |
 | [wizard](skills/wizard/SKILL.md) | Build an interactive setup script. |
 
+The principles below are optional, named reads for a specific decision.
+Their metadata disables automatic invocation.
+
+| Skill | Use it to |
+| --- | --- |
+| [principle-hold-scope](skills/principle-hold-scope/SKILL.md) | Keep a finding or handoff from displacing the original goal. |
+| [principle-prove-behavior](skills/principle-prove-behavior/SKILL.md) | Exercise the requested behavior when a proxy could pass. |
+| [principle-test-the-premise](skills/principle-test-the-premise/SKILL.md) | Test the assumption shared by repeated failed attempts. |
+| [principle-own-the-invariant](skills/principle-own-the-invariant/SKILL.md) | Enforce shared behavior at the boundary that owns it. |
+| [principle-sequence-verified-units](skills/principle-sequence-verified-units/SKILL.md) | Order long work into units with independent checks. |
+| [principle-preserve-meaning](skills/principle-preserve-meaning/SKILL.md) | Keep facts, commitments and uncertainty intact during a rewrite. |
+
 ## Update existing installations
 
 Fetch and review the desired revision, then preview a sync with the supported
-Python interpreter:
+Python interpreter. If you use this catalog's global instructions, resync them
+with the skills so they use the current delegation policy in place of the
+removed agent-selection reference:
 
 ```sh
-python3 scripts/sync.py --ref HEAD --target ~/.agents/skills
+python3 scripts/sync.py --ref HEAD --target ~/.agents/skills \
+  --instructions global-instructions/AGENTS.md ~/.codex/AGENTS.md
 ```
 
-Add `--apply` to make the changes. Repeat `--target` for other installations.
+Add `--apply` to make the changes. Repeat `--target` for other installations and
+`--instructions` for other managed instruction files such as `~/.claude/CLAUDE.md`.
 Sync updates only catalog packages already present, backs up local changes and
 restores them if a write fails. Unrelated skills remain untouched. Restart agent
 sessions after updating.
+
+To add the six new principles during an upgrade, select them explicitly. A
+coordinator-only installation can continue with the playbook steps.
+
+```sh
+./scripts/install.sh --target ~/.agents/skills \
+  --skill principle-hold-scope --skill principle-prove-behavior \
+  --skill principle-test-the-premise --skill principle-own-the-invariant \
+  --skill principle-sequence-verified-units --skill principle-preserve-meaning
+```
 
 To verify a full installation, run `python3 scripts/sync.py --check-all --ref
 <commit> --target ~/.agents/skills`. Repeat `--target` to check several

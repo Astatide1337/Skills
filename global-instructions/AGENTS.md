@@ -3,6 +3,19 @@
 - Before creating or changing code, including tiny fixes and scripts, load
   `follow-instructions`. For non-trivial engineering work, start with that
   skill when installed.
+- Finish code changes with verification, not just a test run. After the final
+  change, exercise the requested behavior through the path the user actually
+  uses (the original failing case, user flow or equivalence check) and
+  inspect the result. Run the project's tests as a regression check. When
+  correctness rests on an invariant a tool can check (types, properties, a
+  model checker, a proof), use it. Report what each check covered and what
+  remains unverified.
+- Do what was asked before explaining why it cannot be done. Claim a blocker
+  only with the failed attempt's output, the observed check that establishes
+  it, or the exact instruction you are following, then finish every part the
+  blocker leaves possible. Never skip a step silently or credit a skip to an
+  instruction you cannot quote. Required pauses, such as owner-reserved
+  actions and the BLOCKED rule below, still apply.
 - Never add AI-agent co-author or session trailers to commits, including
   `Co-Authored-By: Codex` or `Codex-Session`.
 - Implementation requests normally include committing, pushing and opening a
@@ -45,10 +58,32 @@
 - For who I am and cross-project decisions, read the [wiki decisions](https://github.com/Astatide1337/astatide-wiki/tree/main/content/decisions).
 - Skills describes how to work; each repository's `AGENTS.md` supplies its local rules.
 - Enforce rules in types, lint, tests or CI when those tools can check them.
+
+## Delegation and review
+
 - For delegated engineering work, select an available model and reasoning level
-  suited to the role using `follow-instructions`' agent-selection policy. Honor
-  explicit model, provider, effort and spending constraints. Keep parent-session
-  and global settings unchanged; do not silently switch after a failed dispatch.
+  suited to the role. Honor explicit model, provider, effort and spending
+  constraints. Keep parent-session and global settings unchanged; do not
+  silently switch after a failed dispatch. Use supported runtime discovery to
+  confirm the model, effort and tools. Use a configured role preference when
+  one exists. Otherwise choose the least costly capable worker at appropriate
+  effort. Record the actual dispatch. Use standard speed by default. A faster
+  or priority tier requires my explicit approval and a real latency benefit.
+  The parent owns consequential decisions, integration and final acceptance.
+- For independent review, honor a named reviewer without substitution.
+  Otherwise choose a model different from the implementer's in this order:
+  Claude, OpenCode free, OpenCode NVIDIA NIM. Within each tier, prefer a model
+  family different from the implementer's. Respect runtime limits and
+  repository data rules. If all permitted different-model options are
+  unavailable or exhausted, document why and use a fresh same-model reviewer
+  if supported. Follow that order on quota or capability failures and record
+  fallback attempts and the actual reviewer. Fix a bad brief or failed check
+  within the current task.
+- Require independent review for approved substantial changes and changes with
+  material trust, data, concurrency, public-contract, evaluator or authority
+  risks. Require a returned verdict on the actual artifact and refresh review
+  for affected repairs. Keep review pending when unavailable. Self-review and
+  a review request alone do not satisfy this requirement.
 
 ## Kubernetes and OpenShift
 

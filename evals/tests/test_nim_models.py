@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 import urllib.error
 
-spec = importlib.util.spec_from_file_location("nim_models", Path(__file__).resolve().parents[2] / "skills/follow-instructions/scripts/nim-models.py")
+spec = importlib.util.spec_from_file_location("nim_models", Path(__file__).resolve().parents[2] / "scripts/nim-models.py")
 nim = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(nim)
 

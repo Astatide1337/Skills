@@ -20,7 +20,7 @@ def load(relative):
 
 
 profile = load("skills/verify-work/scripts/check_profile.py")
-checkpoint = load("skills/follow-instructions/scripts/checkpoint.py")
+checkpoint = load("scripts/checkpoint.py")
 boundary = load("skills/verify-work/scripts/boundary_checks.py")
 
 
@@ -223,7 +223,7 @@ class PortableToolsTests(unittest.TestCase):
     def test_process_resume_artifact_profile_and_freshness_cli_in_git_subdirectory(self):
         fixture = json.loads((Path(__file__).parent / 'fixtures' / 'process_resume_profile.json').read_text())
         files = {**fixture['files'],
-                 'checkpoint.py': (ROOT / 'skills/follow-instructions/scripts/checkpoint.py').read_text(),
+                 'checkpoint.py': (ROOT / 'scripts/checkpoint.py').read_text(),
                  'check_profile.py': (ROOT / 'skills/verify-work/scripts/check_profile.py').read_text()}
         with tempfile.TemporaryDirectory() as raw:
             root = Path(raw); app = root / 'app'; app.mkdir()

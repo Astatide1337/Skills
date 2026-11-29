@@ -2,8 +2,7 @@
 
 When the task requires a behavior-preserving cleanup, retain the current
 observable behavior.
-For approved new behavior, use the
-[approved-plan contract](../../follow-instructions/references/approved-plans.md)
+For approved new behavior, use the approved plan
 for the required behavior, interfaces, owners and permitted actions.
 
 1. Establish the comparison base. Read the diff, affected callers and nearby
@@ -34,8 +33,7 @@ Stop when further shortening would obscure intent, collapse a useful boundary, o
 require a behavior change.
 Reviewer-driven reductions are allowed only within the approved contract.
 When a reduction changes architecture, ownership, a public interface, scope or
-verification, reassess it through the actual
-[plans and authority contract](../../follow-instructions/references/approved-plans.md).
+verification, reassess it against the approved scope and authority.
 Ask again only when the user or project requires approval, the proposed action
 exceeds the approval already given, or required permission is missing. Continue
 authorized simplification without adding an HTML approval step. Retain failed

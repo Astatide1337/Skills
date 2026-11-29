@@ -72,9 +72,9 @@ A-01: claim=remote verification can run | status=unresolved | evidence=prior rep
 
 ## EXECUTION / ORCHESTRATION
 Assigned: @R-01
-Use the single Orchestration definition in follow-instructions/references/approved-plans.md.
-Record dependency-ordered tasks with R/A links, host/capabilities, workspace,
-ownership and review responsibility there; state a concrete reason if no workers.
+Record dependency-ordered tasks with R/A links, host capabilities, workspace,
+owner, expected evidence and review responsibility. Record which decisions
+and checks the integrating owner retains.
 
 ## STATE / CONTINUATION
 Record observed target-system conditions on which requirements depend. Retain
@@ -100,8 +100,6 @@ Uncertainty: remote runtime prerequisites unverified
 Next evidence: bounded host prerequisite observation
 ```
 
-The EXECUTION / ORCHESTRATION section uses the existing
-[Orchestration definition](../../follow-instructions/references/approved-plans.md#establish-the-decision).
-Do not maintain a second definition here. For design judgment use
+For design judgment use
 [architect](../../architect/SKILL.md); for instruction prose use
 [writing-for-agents](../../writing-for-agents/SKILL.md).

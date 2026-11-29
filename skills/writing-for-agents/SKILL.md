@@ -51,9 +51,7 @@ Keep exceptions tied to the task that needs them.
 
 Let agents choose how to explore and draft. Restrict the effects that matter:
 use temporary working files for research, but include only useful project
-documentation in the final patch. Apply the
-[documentation boundary](../follow-instructions/SKILL.md#documentation-boundary)
-to this task too.
+documentation in the final patch.
 
 Read [instruction design](references/instruction-design.md) when choosing
 context, arranging references, preventing premature completion or pruning an

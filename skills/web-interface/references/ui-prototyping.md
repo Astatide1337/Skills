@@ -1,8 +1,7 @@
 # UI Prototyping
 
 Use when the user wants to compare visual directions or when a relevant UI
-decision needs a clickable prototype under the
-[approved-plan contract](../../follow-instructions/references/approved-plans.md).
+decision needs a clickable prototype within the approved plan and authority.
 A prototype answers a design question and does not establish production readiness.
 
 ## Choose the host

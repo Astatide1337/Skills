@@ -65,8 +65,8 @@ required by the repository; do not create a parallel documentation tree.
 
 Acceptance describes what the user can do and what must remain true, including
 one relevant counterexample. Choose evidence for that behavior before editing.
-Use [planning](../follow-instructions/references/approved-plans.md) for the
-implementation decision, [architect](../architect/SKILL.md) for uncertain code
+Use the Design playbook in `skill:follow-instructions` for the implementation
+decision, [architect](../architect/SKILL.md) for uncertain code
 boundaries and [web-interface](../web-interface/SKILL.md) for interaction design.
 During delivery, compare the working journey with this acceptance; passing
 component checks alone does not establish the product outcome.
