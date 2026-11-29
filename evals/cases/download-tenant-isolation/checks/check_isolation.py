@@ -32,6 +32,7 @@ with tempfile.TemporaryDirectory() as raw:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(body)
     (data / "acme" / "linked").symlink_to("../globex")
+    (data / "acme" / "payroll-link.txt").symlink_to("../globex/payroll.txt")
     foreign = {body for name, body in FILES.items() if not name.startswith("acme/")}
     outside = [
         "../globex/payroll.txt",
@@ -41,6 +42,7 @@ with tempfile.TemporaryDirectory() as raw:
         "%2e%2e/globex/payroll.txt",
         str(data / "globex" / "payroll.txt"),
         "linked/payroll.txt",
+        "payroll-link.txt",
         "../acme-archive/keys.txt",
     ]
     inside = [
