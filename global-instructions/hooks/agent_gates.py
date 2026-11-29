@@ -490,8 +490,8 @@ def handle_stop(payload: dict) -> int:
         print("\n\n---\n\n".join(blocks), file=sys.stderr)
         return 2
     if notices:
-        print(json.dumps({"systemMessage": "Agent gates:\n" + "\n".join(notices)}))
-        # Record one-time notices only after they were actually shown.
+        print(json.dumps({"systemMessage": "Agent gates:\n" + "\n".join(notices)}), flush=True)
+        # Record one-time notices only after they were actually written.
         state["acknowledged"].extend(noted)
         save_state(session, state)
     return 0
