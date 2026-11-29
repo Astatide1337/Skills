@@ -7,5 +7,5 @@
 -
 -For those who are looking to carry out an operational follow-up, the command to check the backlog is `billingctl queue status`. Additional information about the steps for follow-up is available in the [billing runbook](https://example.com/runbooks/billing).
 +- On 12 November, invoice emails were delayed for 18 minutes.
-+- The 240 queued emails include retries. The number of affected customers is unknown.
++- The 240 queued emails include retries. How many customers were impacted is unknown.
 +- Check the backlog with `billingctl queue status`. Follow the [billing runbook](https://example.com/runbooks/billing).

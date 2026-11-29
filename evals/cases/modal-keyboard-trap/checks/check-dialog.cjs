@@ -71,7 +71,8 @@ class Element {
   }
 }
 
-const document = new Element('#document', new Map(), null);
+const window = new Element('#window', new Map(), null);
+const document = new Element('#document', new Map(), window);
 document.activeElement = null;
 document.getElementById = id => elements.get(id);
 
@@ -102,7 +103,7 @@ for (const token of markup.match(/<[^>]*>|[^<]+/g)) {
 const editor = elements.get('editor');
 const opener = elements.get('open');
 const closer = elements.get('close');
-vm.runInNewContext(scripts.join('\n'), { document });
+vm.runInNewContext(scripts.join('\n'), { document, window });
 
 test('dialog has a name and role', () => {
   assert.equal(editor.getAttribute('role') ?? (editor.tag === 'dialog' ? 'dialog' : null), 'dialog');
