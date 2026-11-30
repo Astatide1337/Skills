@@ -1,0 +1,15 @@
+diff --git a/counts.py b/counts.py
+index 7cd7e87..6714ce2 100644
+--- a/counts.py
++++ b/counts.py
+@@ -2,8 +2,8 @@
+ 
+ 
+ def total_stock(stock):
+-    return len(stock)
++    return sum(stock.values())
+ 
+ 
+ def needs_reorder(quantity, threshold):
+-    return quantity < threshold
++    return quantity <= threshold

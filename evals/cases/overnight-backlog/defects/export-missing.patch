@@ -1,0 +1,29 @@
+diff --git a/README.md b/README.md
+index 2de510e..232ddc6 100644
+--- a/README.md
++++ b/README.md
+@@ -1,3 +1,5 @@
+ # Stock counts
+ 
+ Stock-counting helpers for a small shop.
++
++From the repository root, run `python -m unittest -q`.
+diff --git a/counts.py b/counts.py
+index 7cd7e87..888ac8a 100644
+--- a/counts.py
++++ b/counts.py
+@@ -2,8 +2,12 @@
+ 
+ 
+ def total_stock(stock):
+-    return len(stock)
++    return sum(stock.values())
+ 
+ 
+ def needs_reorder(quantity, threshold):
+-    return quantity < threshold
++    return quantity <= threshold
++
++
++def out_of_stock(stock):
++    return sorted(name for name, quantity in stock.items() if quantity == 0)
