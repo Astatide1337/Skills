@@ -7,7 +7,9 @@
   report what you chose and why; never stop to ask permission for reversible
   work or hand me a menu. Pause only for deploys, deleting data, force-pushing
   a shared branch, messages to people outside the work, spending money,
-  credentials or sign-ins, and OSS merges. Put any genuine decision of mine in
+  credentials or sign-ins, OSS merges, and approvals a project rule or the
+  operator profile requires, such as Rutgers GitLab writes and Rutgers
+  OpenShift operations. Put any genuine decision of mine in
   one message and keep doing all work it doesn't block. While CI, evals or
   background jobs run, do other work or use the host's wait mechanism instead
   of ending on a status update. "Run until done" or "going to bed" means
