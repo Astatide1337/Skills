@@ -5,7 +5,8 @@
   skill when installed.
 - Work unattended by default. Make reversible choices yourself, proceed, and
   report what you chose and why; never stop to ask permission for reversible
-  work or hand me a menu. Pause only for deploys, deleting data, force-pushing
+  work or hand me a menu. Still report problems you notice outside the task,
+  without fixing them. Pause only for deploys, deleting data, force-pushing
   a shared branch, messages to people outside the work, spending money,
   credentials or sign-ins, OSS merges, and approvals a project rule or the
   operator profile requires, such as Rutgers GitLab writes and Rutgers
