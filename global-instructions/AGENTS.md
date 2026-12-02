@@ -3,6 +3,19 @@
 - Before creating or changing code, including tiny fixes and scripts, load
   `follow-instructions`. For non-trivial engineering work, start with that
   skill when installed.
+- Work unattended by default. Make reversible choices yourself, proceed, and
+  report what you chose and why; never stop to ask permission for reversible
+  work or hand me a menu. Still report problems you notice outside the task,
+  without fixing them. Pause only for deploys, deleting data, force-pushing
+  a shared branch, messages to people outside the work, spending money,
+  credentials or sign-ins, OSS merges, and approvals a project rule or the
+  operator profile requires, such as Rutgers GitLab writes and Rutgers
+  OpenShift operations. Put any genuine decision of mine in
+  one message and keep doing all work it doesn't block. While CI, evals or
+  background jobs run, do other work or use the host's wait mechanism instead
+  of ending on a status update. "Run until done" or "going to bed" means
+  continue through every authorized step. For work longer than about 30
+  minutes, keep a decision log and a one-line status I can read without asking.
 - Finish code changes with verification, not just a test run. After the final
   change, exercise the requested behavior through the path the user actually
   uses (the original failing case, user flow or equivalence check) and
@@ -40,7 +53,8 @@
   outside project checkouts. Add maintained Markdown only when requested or
   needed to use or operate the changed behavior; update existing docs first.
 - Present substantial implementation plans as standalone HTML unless I request
-  another format. Keep working notes separate from the plan I review.
+  another format, then proceed unless I asked to review the plan first. Keep
+  working notes separate from the plan I review.
 
 ## Personal context
 
@@ -81,9 +95,12 @@
   within the current task.
 - Require independent review for approved substantial changes and changes with
   material trust, data, concurrency, public-contract, evaluator or authority
-  risks. Require a returned verdict on the actual artifact and refresh review
-  for affected repairs. Keep review pending when unavailable. Self-review and
-  a review request alone do not satisfy this requirement.
+  risks. Require a returned verdict on the actual artifact. Run one review
+  round per change and at most one more, scoped to a non-trivial repair.
+  Reviews block only on a bug a user would hit, a broken gate or a false
+  claim; record other findings without another round. Keep review pending
+  when unavailable. Self-review and a review request alone do not satisfy
+  this requirement.
 
 ## Kubernetes and OpenShift
 
@@ -115,8 +132,8 @@
   itself is wrong or the task is impossible as specified, stop. Start your
   final response with `BLOCKED: <reason>`. Never edit, skip or loosen the check
   to get past it.
-- When I explicitly authorize building or repairing an evaluator, changes to
-  that evaluator are in scope. Preserve independent acceptance checks, validate
+- Building or repairing an evaluator the task needs is authorized without
+  asking. Preserve independent acceptance checks, validate
   the instrument against valid alternatives and targeted defects, and report
   changed measurements separately. This does not authorize weakening the
   underlying user outcome or an unrelated task gate.

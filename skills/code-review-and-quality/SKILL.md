@@ -156,8 +156,9 @@ permission to expand scope.
 Keep an inspectable result identifying the reviewer, exact artifact, evidence
 inspected and findings. Requested review without a returned result is pending.
 If no reviewer is available, finish safe local work and report the gate pending.
-After edits, have the reviewer cover the affected delta and current evidence;
-repeat a full review only when that delta changes the wider conclusion.
+After a non-trivial repair, have the reviewer cover the affected delta and
+current evidence; verify a trivial correction, such as a wording or name fix,
+directly. Repeat a full review only when the delta changes the wider conclusion.
 
 Select reviewers through the global delegation and review policy.
 Honor a requested provider, model and settings; do not substitute when

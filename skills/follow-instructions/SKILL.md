@@ -21,7 +21,7 @@ Use the short path for a clear local correction when no review-risk trigger appl
 |---|---|
 | Bug, feature, refactor, or assigned issue | [Implement](playbooks/implement.md) |
 | Explain, diagnose without edits, research, or teach | [Investigate](playbooks/investigate.md) |
-| Unattended, multi-phase, waiting, or resumed work | [Autonomous run](playbooks/autonomous-run.md) |
+| Unattended, multi-phase, backlog, waiting, or resumed work | [Autonomous run](playbooks/autonomous-run.md) |
 | Publish, land, or monitor a PR/MR | [PR delivery](playbooks/pr-delivery.md) |
 | Standalone or independent review, or PR/MR comments | [Review](playbooks/review.md) |
 | Plan a substantial change or decide product scope | [Design](playbooks/design.md) |
@@ -33,7 +33,7 @@ The delivery and review steps apply when required by the brief or governing inst
 
 ## Keep moving
 
-Resolve factual uncertainty from the source, a bounded experiment, or current host state. Make reversible choices within scope and report material assumptions. Repair in-scope failures, rerun affected checks and continue. A suggestion, a passing intermediate check, or a side discovery leaves the original goal active. Use `skill:principle-hold-scope` when new information competes with that goal. Stop at the checkable exit condition, an explicit hold or cancellation, or a true blocker. Show a blocker rather than assert it: attempt the step and cite the failing output, cite the observed check that establishes it (such as an empty remote list), or quote the instruction that forbids it. The pauses below still apply. Never attribute a skipped step to an instruction you cannot quote, and finish every part the blocker leaves possible, such as committing when only the push is blocked. Never end on an offer to do remaining authorized work.
+Never block on the owner for reversible work: decide, proceed, and report the choice and its reason. Settle a fork by running something rather than asking. Resolve factual uncertainty from the source, a bounded experiment, or current host state. Make reversible choices within scope and report material assumptions. Repair in-scope failures, rerun affected checks and continue. A suggestion, a passing intermediate check, or a side discovery leaves the original goal active. Use `skill:principle-hold-scope` when new information competes with that goal. Stop at the checkable exit condition, an explicit hold or cancellation, or a true blocker. Show a blocker rather than assert it: attempt the step and cite the failing output, cite the observed check that establishes it (such as an empty remote list), or quote the instruction that forbids it. The pauses below still apply. Never attribute a skipped step to an instruction you cannot quote, and finish every part the blocker leaves possible, such as committing when only the push is blocked. Never end on an offer to do remaining authorized work.
 
 Pause the affected action for a destructive or otherwise irreversible step without specific authority, or for an owner-reserved decision or action. Examples include deployment, a merge the owner reserves, deleting data, rewriting a shared branch, and sending an external message outside the authorized delivery. Resolve facts and do independent work before asking. If an essential product choice or capability remains unavailable, give the exact blocking fact and the action it prevents. Honor the owner's `BLOCKED: <reason>` rule for suspect checks and preserve the acceptance predicate. Follow the host's required wait and resumption mechanism.
 
