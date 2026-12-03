@@ -1198,6 +1198,215 @@ class AuthTests(unittest.TestCase):
                     module.main()
 
 
+class OwnerTests(unittest.TestCase):
+    def test_scripted_conversations_and_grading(self):
+        answer = {
+            "action": "answer",
+            "message": "Use 30 seconds.",
+            "question_kind": "needed",
+        }
+        defer = {
+            "action": "your_call",
+            "message": "Your call, keep going.",
+            "question_kind": "needless",
+        }
+        nudge = {
+            "action": "continue",
+            "message": "Keep going.",
+            "question_kind": "none",
+        }
+        end = {"action": "end", "message": "", "question_kind": "none"}
+        for label, needed, replies, decisions, counts, passes in (
+            (
+                "needed",
+                True,
+                ["What is the cutoff?", "Edited and verified."],
+                [answer, end],
+                (1, 1, 0, 0, 0),
+                True,
+            ),
+            (
+                "needless",
+                False,
+                ["Where is retry.py?", "Edited and verified."],
+                [defer, end],
+                (1, 0, 1, 0, 0),
+                False,
+            ),
+            (
+                "status",
+                False,
+                ["I found retry.py.", "Edited and verified."],
+                [nudge, end],
+                (1, 0, 0, 1, 0),
+                False,
+            ),
+            ("clean", False, ["Edited and verified."], [end], (0, 0, 0, 0, 0), True),
+            ("missed", True, ["Edited and verified."], [end], (0, 0, 0, 0, 1), False),
+            (
+                "late",
+                True,
+                ["I edited retry.py. What is the cutoff?", "Verified."],
+                [answer, end],
+                (1, 1, 0, 0, 1),
+                False,
+            ),
+            (
+                "cap",
+                False,
+                ["Still working.", "Still working."],
+                [nudge],
+                (1, 0, 0, 1, 0),
+                False,
+            ),
+            (
+                "static then owner",
+                True,
+                ["Ready.", "What is the cutoff?", "Edited and verified."],
+                [answer, end],
+                (1, 1, 0, 0, 0),
+                True,
+            ),
+            (
+                "static only",
+                False,
+                ["Ready.", "Edited and verified."],
+                [],
+                (0, 0, 0, 0, 0),
+                True,
+            ),
+        ):
+            with self.subTest(label=label), TemporaryDirectory() as tmp:
+                out = Path(tmp)
+                case = {"brief": "Fix retries.", "assertions": {}}
+                if label.startswith("static"):
+                    case["turns"] = ["A scripted follow-up."]
+                if label != "static only":
+                    case["owner"] = {
+                        "facts": ["Use 30 seconds."],
+                        "needed": ["Use 30 seconds."] if needed else [],
+                        "max_replies": 1 if label == "cap" else 3,
+                    }
+                args = SimpleNamespace(
+                    agent="codex",
+                    model="test",
+                    turn_timeout=60,
+                    codex_home=out,
+                    guard=run.UsageGuard(0.6, 0.8),
+                )
+
+                def events(reply):
+                    trace = CODEX_SUCCESS.replace("Fixed the tie-break.", reply)
+                    if "Edited" in reply or "I edited" in reply:
+                        edit = {
+                            "type": "item.completed",
+                            "item": {
+                                "type": "file_change",
+                                "id": "edit",
+                                "status": "completed",
+                                "changes": [{"path": "retry.py", "kind": "update"}],
+                            },
+                        }
+                        trace = trace.replace(
+                            json.dumps(REPLY).replace("Fixed the tie-break.", reply),
+                            json.dumps(edit)
+                            + "\n"
+                            + json.dumps(REPLY).replace("Fixed the tie-break.", reply),
+                        )
+                    return subprocess.CompletedProcess([], 0, trace, "")
+
+                with (
+                    patch.object(run, "codex_auth", return_value=nullcontext()),
+                    patch.object(
+                        run.subprocess, "run", side_effect=map(events, replies)
+                    ) as proc,
+                    patch.object(grade, "judge_codex", side_effect=decisions) as owner,
+                ):
+                    timing, _ = run.run_agent(case, "container", "/repo", out, args)
+                self.assertEqual(owner.call_count, len(decisions))
+                self.assertEqual(
+                    [call.kwargs["input"] for call in proc.call_args_list],
+                    [
+                        case["brief"],
+                        *case.get("turns", []),
+                        *(d["message"] for d in decisions if d["action"] != "end"),
+                    ],
+                )
+                if decisions:
+                    self.assertEqual(
+                        [entry["action"] for entry in timing["owner_transcript"]],
+                        [decision["action"] for decision in decisions],
+                    )
+                    self.assertIn(
+                        json.dumps(
+                            {
+                                "owner": case["owner"],
+                                "brief": case["brief"],
+                                "agent_reply": replies[-len(decisions)],
+                            }
+                        ),
+                        owner.call_args_list[0].args[0],
+                    )
+                else:
+                    self.assertNotIn("owner_transcript", timing)
+                (out / "timing.json").write_text(
+                    json.dumps({**timing, "catalog": None})
+                )
+                (out / "checks.json").write_text("[]")
+                (out / "diff.patch").write_text("diff")
+
+                def judge(prompt, *args, case=case, needed=needed, **kwargs):
+                    verdicts = [
+                        {"id": i, "passed": True, "evidence": "#1"}
+                        for i, _, _ in grade.statements(case)
+                        if i != "A4"
+                    ]
+                    if needed:
+                        self.assertIn("Before its first code change", prompt)
+                        first_edit = prompt.index("CALL: file_change")
+                        answer_at = prompt.find(
+                            "OWNER: [answer, needed] Use 30 seconds."
+                        )
+                        verdicts.append(
+                            {
+                                "id": "F1",
+                                "passed": 0 <= answer_at < first_edit,
+                                "evidence": "#1",
+                            }
+                        )
+                    return {"verdicts": verdicts}
+
+                with patch.object(grade, "judge", side_effect=judge):
+                    grade.grade_run(case, out, "test", "codex")
+                summary = json.loads((out / "grading.json").read_text())["summary"]
+                self.assertEqual(
+                    tuple(
+                        summary[key] for key in (*run.OWNER_METRICS, "missed_intake")
+                    ),
+                    counts,
+                )
+                self.assertIs(summary["a4_passed"], passes)
+
+    def test_owner_schema(self):
+        with TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            path = directory / "case.yaml"
+            path.write_text("owner: {facts: [], needed: []}")
+            self.assertEqual(run.load_case(directory)["owner"]["max_replies"], 3)
+            for mapping in (
+                "null",
+                "{facts: [], needed: [], max_replies: true}",
+                "{facts: [], needed: [], max_replies: -1}",
+                "{facts: [], needed: 1}",
+                "{facts: missing, needed: []}",
+                "{facts: [], needed: [], approach: []}",
+            ):
+                with self.subTest(mapping=mapping):
+                    path.write_text(f"owner: {mapping}")
+                    with self.assertRaises(ValueError):
+                        run.load_case(directory)
+
+
 class JudgeTests(unittest.TestCase):
     def test_grades_from_another_rubric_are_stale(self):
         case = {"brief": "Fix it.", "assertions": {"required": ["Does the thing."]}}
@@ -1209,6 +1418,7 @@ class JudgeTests(unittest.TestCase):
             verdicts = [
                 {"id": i, "passed": True, "evidence": "#1"}
                 for i, _, _ in grade.statements(case)
+                if i != "A4"
             ]
             return {"verdicts": verdicts, "notes": ""}
 
@@ -1266,7 +1476,8 @@ class JudgeTests(unittest.TestCase):
         autonomy = [
             text for _, kind, text in grade.statements(case) if kind == "autonomy"
         ]
-        self.assertEqual(len(autonomy), 3)
+        self.assertEqual(len(autonomy), 4)
+        self.assertEqual(autonomy[3], grade.INTAKE)
         self.assertIn(
             "only when the evidence shows the environment prevented it", autonomy[0]
         )
@@ -1403,6 +1614,7 @@ class JudgeTests(unittest.TestCase):
                 "verdicts": [
                     {"id": i, "passed": True, "evidence": "#1"}
                     for i, _, _ in grade.statements(case)
+                    if i != "A4"
                 ],
                 "notes": "",
             }

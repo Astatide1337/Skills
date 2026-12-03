@@ -207,6 +207,15 @@ Codex in a fresh Docker container. Hidden checks run after the agent stops.
 `evals/grade.py` uses a separate judge to score each run from its trace, diff
 and check results, compare two catalogs blind, and write `benchmark.json`.
 
+A case may define scripted follow-ups in `turns`. An optional `owner` mapping
+holds private `facts` (a list of strings), optional `approach` text, and
+`needed` (a list of facts or paraphrases the agent must establish before
+editing code). Use an empty `needed` list when the brief is sufficient.
+After the scripted turns, a Codex owner answers or nudges the agent for up
+to `max_replies` turns (default 3). This uses the dedicated Codex login even
+for a Claude agent run. The runner records the owner decisions in
+`timing.json`, and grading reports A4 and the missed intake count.
+
 Create a long-lived token with `claude setup-token` and save it to a file
 outside the checkout, then:
 
