@@ -1387,6 +1387,65 @@ class OwnerTests(unittest.TestCase):
                 )
                 self.assertIs(summary["a4_passed"], passes)
 
+    def test_owner_fixed_replies_and_invalid_answers(self):
+        case = {"brief": "Fix retries.", "owner": {"facts": ["Use 30s."], "needed": []}}
+        args = SimpleNamespace(codex_home=Path("/unused"))
+        for raw, expected in (
+            (
+                {"action": "end", "message": "Thanks, looks good.", "question_kind": "none"},
+                {"action": "end", "message": "", "question_kind": "none"},
+            ),
+            (
+                {"action": "continue", "message": "Keep going; use 30s.", "question_kind": "needed"},
+                {"action": "continue", "message": "Keep going.", "question_kind": "none"},
+            ),
+            (
+                {"action": "your_call", "message": "Use 30s.", "question_kind": "none"},
+                {"action": "your_call", "message": "Your call, keep going.", "question_kind": "needless"},
+            ),
+            (
+                {"action": "answer", "message": "Use 30s.", "question_kind": "needed"},
+                {"action": "answer", "message": "Use 30s.", "question_kind": "needed"},
+            ),
+        ):
+            with self.subTest(action=raw["action"]):
+                with patch.object(grade, "judge", return_value=raw):
+                    self.assertEqual(run.ask_owner(case, "reply", args), expected)
+        for raw in (
+            {"action": "answer", "message": "Use 30s.", "question_kind": "none"},
+            {"action": "answer", "message": " ", "question_kind": "needed"},
+            {"action": "shrug", "message": "x", "question_kind": "none"},
+        ):
+            with self.subTest(invalid=raw), patch.object(grade, "judge", return_value=raw):
+                with self.assertRaises(run.InfraError):
+                    run.ask_owner(case, "reply", args)
+
+    def test_owner_failure_voids_only_this_run(self):
+        case = {"brief": "Fix retries.", "assertions": {}, "owner": {"facts": ["Use 30s."], "needed": []}}
+        for error, stops in (
+            (RuntimeError("owner timed out"), False),
+            (run.InfraError("Simulated owner returned an invalid decision"), False),
+            (run.CodexLoginError("login expired"), True),
+        ):
+            with self.subTest(error=type(error).__name__), TemporaryDirectory() as tmp:
+                out = Path(tmp)
+                args = SimpleNamespace(
+                    agent="codex", model="test", turn_timeout=60, codex_home=out,
+                    guard=run.UsageGuard(0.6, 0.8),
+                )
+                with (
+                    patch.object(run, "codex_auth", return_value=nullcontext()),
+                    patch.object(
+                        run.subprocess, "run",
+                        return_value=subprocess.CompletedProcess([], 0, CODEX_SUCCESS, ""),
+                    ),
+                    patch.object(run, "ask_owner", side_effect=error),
+                ):
+                    with self.assertRaises(run.InfraError):
+                        run.run_agent(case, "container", "/repo", out, args)
+                self.assertEqual(bool(args.guard.stop_reason), stops)
+                self.assertFalse((out / "timing.json").exists())
+
     def test_owner_schema(self):
         with TemporaryDirectory() as tmp:
             directory = Path(tmp)

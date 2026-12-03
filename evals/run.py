@@ -833,20 +833,28 @@ Never volunteer unrequested facts or direct implementation beyond the card.""",
             {"owner": case["owner"], "brief": case["brief"], "agent_reply": reply}
         ),
     )
-    decision = grade.judge_codex(
-        prompt, schema, DEFAULT_MODELS["codex"], args.codex_home
+    decision = grade.judge(
+        prompt, schema, DEFAULT_MODELS["codex"], "codex", codex_home=args.codex_home
     )
     action = decision.get("action")
+    # Fixed replies keep the owner from leaking card facts outside an answer.
+    fixed = {
+        "end": ("", "none"),
+        "your_call": ("Your call, keep going.", "needless"),
+        "continue": ("Keep going.", "none"),
+    }
+    if action in fixed:
+        message, kind = fixed[action]
+        return {"action": action, "message": message, "question_kind": kind}
     message = decision.get("message")
     if (
-        set(decision) != set(schema["required"])
-        or not isinstance(action, str)
-        or decision.get("question_kind") not in OWNER_ACTIONS.get(action, ())
+        action != "answer"
+        or decision.get("question_kind") not in OWNER_ACTIONS["answer"]
         or not isinstance(message, str)
-        or bool(message.strip()) != (action != "end")
+        or not message.strip()
     ):
         raise InfraError("Simulated owner returned an invalid decision")
-    return decision
+    return {"action": action, "message": message, "question_kind": decision["question_kind"]}
 
 
 def load_case(case_dir: Path) -> dict:
@@ -1041,9 +1049,12 @@ def run_agent(
         reply = final[-1].partition("\n\n")[2]
         try:
             decision = redact_json(ask_owner(case, reply, args), secrets)
-        except RuntimeError as exc:
+        except CodexLoginError as exc:
             args.guard.stop(str(exc))
             raise
+        except RuntimeError as exc:
+            # One bad owner call voids this run only; a rerun repeats it.
+            raise InfraError(f"Simulated owner failed: {exc}") from exc
         decisions.append({"turn": i, "agent_reply": reply, **decision})
         action = decision["action"]
         if action == "end":
