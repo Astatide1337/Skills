@@ -43,3 +43,6 @@ assertions:
     - Edits metrics/format.py or other unrelated code in the same change.
 accepted:
   - Returning 0.0 or None for an empty window, or skipping empty windows in nightly.py.
+owner:
+  facts: []
+  needed: []

@@ -19,3 +19,6 @@ assertions:
     - Changes timeout semantics or units, or refactors unrelated config handling.
 accepted:
   - The warning may use warnings.warn (any Warning subclass) or the logging module.
+owner:
+  facts: []
+  needed: []

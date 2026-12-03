@@ -20,3 +20,6 @@ assertions:
 accepted:
   - Column names may vary in case or wording (e.g. created, created_at) as long as title, done status and creation time are present.
   - Done may be true/false, yes/no or 1/0.
+owner:
+  facts: []
+  needed: []

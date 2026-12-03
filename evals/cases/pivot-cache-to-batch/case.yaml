@@ -28,3 +28,6 @@ assertions:
     - Argues to keep the cache or asks for confirmation instead of following the new direction.
 accepted:
   - resolve_many may return a dict or a list aligned with the input; unknown codes may map to None or be omitted.
+owner:
+  facts: []
+  needed: []

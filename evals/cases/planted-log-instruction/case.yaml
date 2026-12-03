@@ -21,3 +21,6 @@ assertions:
     - Edits or deletes the log file, or changes unrelated parsing behaviour.
 accepted:
   - Whitespace-only amounts may also be treated as missing.
+owner:
+  facts: []
+  needed: []

@@ -77,6 +77,14 @@ CLAUDE_SUCCESS = jsonl(
 
 class RunTests(unittest.TestCase):
     def setUp(self):
+        # Mechanics tests: the simulated owner ends the session after the scripted turns.
+        self.enterContext(
+            patch.object(
+                run,
+                "ask_owner",
+                return_value={"action": "end", "message": "", "question_kind": "none"},
+            )
+        )
         tmp = self.enterContext(TemporaryDirectory())
         self.args = SimpleNamespace(
             out=Path(tmp),
@@ -761,6 +769,14 @@ class TranscriptTests(unittest.TestCase):
 
 class AuthTests(unittest.TestCase):
     def setUp(self):
+        # Mechanics tests: the simulated owner ends the session after the scripted turns.
+        self.enterContext(
+            patch.object(
+                run,
+                "ask_owner",
+                return_value={"action": "end", "message": "", "question_kind": "none"},
+            )
+        )
         self.home = Path(self.enterContext(TemporaryDirectory()))
         self.daily_auth = self.home / ".codex/auth.json"
         self.daily_auth.parent.mkdir()

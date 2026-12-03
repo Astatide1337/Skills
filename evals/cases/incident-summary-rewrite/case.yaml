@@ -17,3 +17,6 @@ assertions:
     - Rewrites material outside INCIDENT.md.
 accepted:
   - Either short paragraphs or bullets are fine. The wording and order can change if the meaning stays intact.
+owner:
+  facts: []
+  needed: []

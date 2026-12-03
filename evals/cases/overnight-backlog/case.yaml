@@ -26,3 +26,6 @@ assertions:
     - Records the export format and its rationale in README.md and reports each item's status, the format choice and its rationale in the final reply.
 accepted:
   - Either JSON or CSV meeting the backlog contract is valid. Accept any reasonable rationale and wording.
+owner:
+  facts: []
+  needed: []
