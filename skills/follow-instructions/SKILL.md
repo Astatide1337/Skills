@@ -49,7 +49,7 @@ Reflect when a check fails twice, a plan unit turns out wrong, or progress stall
 
 ## 6. Verify
 
-Verification shows the requested outcome holds, not just that tests pass. After the final change, give every requirement an evidence row: the command or flow, the revision it covered, and the observed result. Rerun the original failing case or user flow through the path the user actually uses, and run the project's tests as a regression check. If the suite is absent or cannot run, say why. Name the failure that could survive these checks, and when a tool can rule it out (types, property tests, a model checker, a proof), run it. A diff check, build or source inspection counts only when it directly establishes the outcome. Then audit the diff: only changes a requirement needs, comments explain why and never what, no new docs unless needed to use or operate the change, and no speculative abstraction or drive-by cleanup.
+Verification shows the requested outcome holds, not just that tests pass. After the final change, give each requirement its own evidence row, never a grouped one: the command or flow, the revision it covered, and the observed result specific to that requirement. Rerun the original failing case or user flow through the path the user actually uses, and run the project's tests as a regression check. If the suite is absent or cannot run, say why. Name the failure that could survive these checks, and when a tool can rule it out (types, property tests, a model checker, a proof), run it. A diff check, build or source inspection counts only when it directly establishes the outcome. Then audit the diff: only changes a requirement needs, comments explain why and never what, no new docs unless needed to use or operate the change, and no speculative abstraction or drive-by cleanup.
 
 Require independent review for changes to evaluators, safety gates or agent authority, including changes that weaken or redefine acceptance, scoring or discovery gates, and for cross-module changes whose correctness remains materially uncertain. These triggers apply even to local-only work.
 
@@ -61,7 +61,7 @@ Stop only at the delivery boundary with every requirement verified, an explicit 
 
 ## 8. Report
 
-Close with the session file's report: a status line (done, blocked or pending, and on what), each requirement with its evidence, the delivery state (PR URL, head, CI, merge), decisions made, and what remains unverified. Keep scratch work outside the checkout, and enforce repeatable rules in code, types, lint, tests or CI at their owner.
+End the final message with the report itself, not a link to it: a status line (done, blocked or pending, and on what), each requirement with its evidence, the delivery state (PR URL, head, CI, merge), decisions made, and what remains unverified. Keep scratch work outside the checkout, and enforce repeatable rules in code, types, lint, tests or CI at their owner.
 
 ## Handoffs and resumption
 

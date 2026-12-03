@@ -41,6 +41,7 @@ Status: {in progress | blocked on X | pending X | done} · Phase: {1-8} · Next:
 | Req | Evidence (command or flow, revision) | Result |
 |---|---|---|
 | R1 | | |
+| R2 | | |
 
 - Original case through the real path: {command and result}
 - Full test suite: {command and result}
