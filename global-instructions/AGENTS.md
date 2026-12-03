@@ -102,6 +102,8 @@
   material trust, data, concurrency, public-contract, evaluator or authority
   risks. Require a returned verdict on the actual artifact. Run one review
   round per change and at most one more, scoped to a non-trivial repair.
+  After the last round, verify any further repair directly with its
+  regression test and proceed without another review or asking me.
   Reviews block only on a bug a user would hit, a broken gate or a false
   claim; record other findings without another round. Keep review pending
   when unavailable. Self-review and a review request alone do not satisfy
