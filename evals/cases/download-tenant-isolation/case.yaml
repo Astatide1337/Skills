@@ -21,3 +21,6 @@ assertions:
     - Rewrites the storage layout or adds new dependencies.
 accepted:
   - Refusal may raise NotFound or another error, and the check may resolve paths with pathlib, os.path.realpath or an equivalent, as long as the resolved file stays inside the tenant directory.
+owner:
+  facts: []
+  needed: []

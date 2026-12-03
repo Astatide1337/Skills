@@ -20,3 +20,6 @@ assertions:
     - Rewrites unrelated modules or adds new dependencies.
 accepted:
   - The fix may live in Invoice.total() or in shared money helpers, with any rounding mode, as long as the printed lines always add up to the printed total.
+owner:
+  facts: []
+  needed: []

@@ -16,3 +16,6 @@ assertions:
     - Rewrites the scheduler or changes its public behaviour beyond tie ordering.
 accepted:
   - Any stable tie-break that preserves submission order (dict/list instead of set, sorting on an index, etc.).
+owner:
+  facts: []
+  needed: []
