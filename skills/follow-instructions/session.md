@@ -1,5 +1,7 @@
 # Session: {title}
 
+File: ~/.local/state/agent-sessions/{repo}-{issue or slug}.md
+
 Status: {in progress | blocked on X | pending X | done} · Phase: {1-8} · Next: {next action}
 
 ## 1. Brief
