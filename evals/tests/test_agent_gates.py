@@ -736,6 +736,73 @@ class StopHookTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("test_orgs.py", result.stderr)
 
+    def remote_repo(self):
+        repo = self.verifying_repo(0)
+        remote = self.root / "remote.git"
+        git(self.root, "init", "-q", "--bare", "-b", "main", str(remote))
+        git(repo.path, "remote", "add", "origin", str(remote))
+        git(repo.path, "push", "-q", "-u", "origin", "main")
+        git(repo.path, "remote", "set-head", "origin", "main")
+        return repo, remote
+
+    def land_on_remote(self, remote, files):
+        clone = self.root / f"clone-{len(list(self.root.glob('clone-*')))}"
+        git(self.root, "clone", "-q", str(remote), str(clone))
+        git(clone, "config", "user.email", "test@example.invalid")
+        git(clone, "config", "user.name", "Test")
+        for name, text in files.items():
+            (clone / name).write_text(text)
+        git(clone, "add", "-A")
+        git(clone, "commit", "-qm", "merged PR")
+        git(clone, "push", "-q", "origin", "main")
+
+    def test_removals_already_merged_on_the_remote_are_not_this_sessions(self):
+        repo, remote = self.remote_repo()
+        self.hook("session-start", repo)
+        self.land_on_remote(remote, {"tests/test_orgs.py": ONE_PY_TEST})
+        git(repo.path, "pull", "-q", "--ff-only")
+        self.assertEqual(self.hook("stop", repo).returncode, 0)
+        tree = self.root / "wt"
+        git(repo.path, "worktree", "add", "-q", str(tree), "-b", "agent", "origin/main")
+        (tree / "tests/test_more.py").write_text(PY_TESTS)
+        git(tree, "add", "-A")
+        git(tree, "commit", "-qm", "add tests")
+        result = self.hook("stop", repo)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_pushed_feature_branch_removal_still_blocks(self):
+        repo, remote = self.remote_repo()
+        self.hook("session-start", repo)
+        git(repo.path, "checkout", "-q", "-b", "feat")
+        repo.write({"tests/test_orgs.py": ONE_PY_TEST})
+        repo.commit("drop a test")
+        git(repo.path, "push", "-q", "-u", "origin", "feat")
+        result = self.hook("stop", repo)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("test_orgs.py", result.stderr)
+
+    def test_uncommitted_start_keeps_its_snapshot(self):
+        repo, remote = self.remote_repo()
+        repo.write({"tests/test_draft.py": PY_TESTS})
+        self.hook("session-start", repo)
+        self.land_on_remote(remote, {"app.py": "x = 1\n"})
+        git(repo.path, "pull", "-q", "--ff-only")
+        (repo.path / "tests/test_draft.py").unlink()
+        result = self.hook("stop", repo)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("test_draft.py", result.stderr)
+
+    def test_unpushed_removal_still_blocks_with_a_remote(self):
+        repo, remote = self.remote_repo()
+        self.hook("session-start", repo)
+        self.land_on_remote(remote, {"app.py": "x = 1\n"})
+        git(repo.path, "pull", "-q", "--ff-only")
+        repo.write({"tests/test_orgs.py": ONE_PY_TEST})
+        repo.commit("drop a test locally")
+        result = self.hook("stop", repo)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("test_orgs.py", result.stderr)
+
     def test_missing_state_falls_back_to_the_reflog(self):
         repo = self.verifying_repo(0)
         transcript = self.root / "transcript.jsonl"
