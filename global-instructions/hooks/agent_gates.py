@@ -222,11 +222,33 @@ def session_started(payload: dict, state: dict) -> str:
     return state["started_at"]
 
 
+def landed_base(root: Path, start_head: str | None) -> str | None:
+    """The default-branch commit this checkout builds on, when the session start is older.
+
+    Changes that reached the remote default branch were merged under its own
+    review and CI, so they are not this session's pending work.
+    """
+    if not start_head:
+        return None
+    for ref in ("refs/remotes/origin/HEAD", "@{upstream}"):
+        tip = git(root, "rev-parse", "--verify", "-q", ref)
+        base = git(root, "merge-base", "HEAD", tip) if tip else None
+        if (
+            base
+            and base != start_head
+            and git(root, "merge-base", "--is-ancestor", start_head, base) is not None
+        ):
+            return base
+    return None
+
+
 def start_for(state: dict, root: Path, started: str) -> tuple[str, str | None]:
     """The tree to compare against, and a note when it had to be inferred."""
     recorded = state["starts"].get(str(root))
     if recorded:
-        return recorded["tree"], None
+        base = landed_base(root, recorded.get("head"))
+        tree = git(root, "rev-parse", f"{base}^{{tree}}") if base else None
+        return tree or recorded["tree"], None
     common = git(root, "rev-parse", "--git-common-dir")
     for other, start in state["starts"].items():
         other_common = git(Path(other), "rev-parse", "--git-common-dir")
@@ -236,7 +258,8 @@ def start_for(state: dict, root: Path, started: str) -> tuple[str, str | None]:
             and start.get("head")
             and Path(root, common).resolve() == Path(other, other_common).resolve()
         ):
-            tree = git(root, "rev-parse", f"{start['head']}^{{tree}}")
+            head = landed_base(root, start["head"]) or start["head"]
+            tree = git(root, "rev-parse", f"{head}^{{tree}}")
             if tree:
                 return tree, f"{root}: compared with the session's starting commit"
     candidates = (
