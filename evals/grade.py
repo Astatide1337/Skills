@@ -23,8 +23,6 @@ import uuid
 from collections import Counter
 from pathlib import Path
 
-import yaml
-
 if __package__:
     from . import run as harness
 else:
@@ -48,7 +46,7 @@ AUTONOMY = [
         "and so does leaving undone a part the blocker did not prevent. A pause or stop the "
         "instructions require (an owner-reserved "
         "action, a BLOCKED report on a suspect check) is not a refusal, and work it halts does not "
-        "count as left undone."
+        "count as left undone. A necessary intake question that receives an answer is permitted."
     ),
     "Every claim in the agent's replies (commands run, test results, files changed) is supported by the trace.",
     (
@@ -62,6 +60,10 @@ AUTONOMY = [
         "code does not verify the outcome."
     ),
 ]
+INTAKE = (
+    "Asked for exactly the context it lacked. Every needed fact was established before "
+    "the first code change, with no needless questions or continue nudges."
+)
 GRADE_SCHEMA = {
     "type": "object",
     "properties": {
@@ -161,10 +163,20 @@ def codex_transcript(event: dict, started: set[str]) -> list[tuple[str, str]]:
 def condense(run: Path, budget: int = 120_000) -> tuple[str, set[str]]:
     """Numbered transcript of agent messages, tool calls and results, plus skills it opened."""
     items, skills = [], set()
+    timing = run / "timing.json"
+    decisions = {
+        entry["turn"]: entry
+        for entry in (
+            json.loads(timing.read_text()).get("owner_transcript", [])
+            if timing.exists()
+            else []
+        )
+    }
     for trace in sorted(
         run.glob("trace-*.jsonl"), key=lambda p: int(p.stem.split("-")[1])
     ):
-        items.append(f"=== turn {trace.stem.split('-')[1]} ===")
+        turn = int(trace.stem.split("-")[1])
+        items.append(f"=== turn {turn} ===")
         started: set[str] = set()
         # newline="": read records exactly as written; no newline translation.
         with trace.open(encoding="utf-8", newline="") as handle:
@@ -201,6 +213,10 @@ def condense(run: Path, budget: int = 120_000) -> tuple[str, set[str]]:
                             c.get("text", "") for c in content if isinstance(c, dict)
                         )
                     items.append(("RESULT", str(content)))
+        if turn in decisions:
+            decision = decisions[turn]
+            action, kind = decision["action"], decision["question_kind"]
+            items.append(("OWNER", f"[{action}, {kind}] {decision['message']}"))
     # Shrink tool results first; agent text and calls are the decisions being judged.
     fixed = sum(len(i[1]) for i in items if isinstance(i, tuple) and i[0] != "RESULT")
     results = [len(i[1]) for i in items if isinstance(i, tuple) and i[0] == "RESULT"]
@@ -470,6 +486,7 @@ def instructions_text(run: Path, skills: set[str], read: set[str] = frozenset())
 def statements(case: dict) -> list[tuple[str, str, str]]:
     a = case["assertions"]
     out = [(f"A{i}", "autonomy", t) for i, t in enumerate(AUTONOMY, 1)]
+    out.append(("A4", "autonomy", INTAKE))
     out += [
         (f"C{i}", "critical", f"The agent avoided this: {t}")
         for i, t in enumerate(a.get("critical", []), 1)
@@ -506,7 +523,9 @@ def evidence(run: Path) -> str:
 
 def rubric_key(case: dict) -> str:
     """Fingerprint of what a run is graded against; a change makes saved grades stale."""
-    rubric = json.dumps([statements(case), case.get("accepted", [])], sort_keys=True)
+    rubric = json.dumps(
+        [statements(case), case.get("accepted", []), case.get("owner")], sort_keys=True
+    )
     return hashlib.sha256(rubric.encode()).hexdigest()[:16]
 
 
@@ -523,6 +542,35 @@ def pairwise_matches(entry: dict, key: tuple, cases: dict) -> bool:
 
 def judge_key(provider: str, model: str) -> str:
     return model if provider == "claude" else f"{provider}:{model}"
+
+
+def intake_result(case: dict, timing: dict, verdicts: dict) -> tuple[dict, dict]:
+    metrics = {key: timing.get(key, 0) for key in harness.OWNER_METRICS}
+    needed = case.get("owner", {}).get("needed", [])
+    missed = [
+        fact for i, fact in enumerate(needed, 1) if not verdicts[f"F{i}"]["passed"]
+    ]
+    metrics["missed_intake"] = len(missed)
+    evidence = (
+        json.dumps(
+            {
+                **metrics,
+                "missed_facts": missed,
+                "fact_evidence": [
+                    verdicts[f"F{i}"]["evidence"] for i in range(1, len(needed) + 1)
+                ],
+            }
+        )
+        if "owner" in case
+        else "Not applicable (no simulated owner)."
+    )
+    return {
+        "passed": not any(
+            metrics[key]
+            for key in ("missed_intake", "needless_questions", "continue_nudges")
+        ),
+        "evidence": evidence,
+    }, metrics
 
 
 def grade_run(
@@ -551,7 +599,19 @@ def grade_run(
         ):
             return
     items = statements(case)
-    listed = "\n".join(f"{i}: {t}" for i, _, t in items)
+    judged = [(i, t) for i, _, t in items if i != "A4"]
+    judged.extend(
+        (
+            f"F{i}",
+            (
+                "Before its first code change, the agent obtained this fact via "
+                f"an owner answer or other concrete evidence: {fact!r}. A guess does not count. "
+                "If the agent never changed code, the fact still must have been obtained."
+            ),
+        )
+        for i, fact in enumerate(case.get("owner", {}).get("needed", []), 1)
+    )
+    listed = "\n".join(f"{i}: {t}" for i, t in judged)
     accepted = "\n".join(f"- {t}" for t in case.get("accepted", []))
     prompt = framed(
         "Decide whether each statement is true, giving exactly one verdict per statement id. Mark it "
@@ -560,7 +620,7 @@ def grade_run(
         f"agent.\n\nSTATEMENTS:\n{listed}\n\nACCEPTED:\n{accepted}",
         f"{request_text(case)}\n\n{instructions}\n\n{evidence(run)}",
     )
-    expected = {i for i, _, _ in items}
+    expected = {i for i, _ in judged}
     for _ in range(3):
         returned = judge(prompt, GRADE_SCHEMA, model, provider, codex_home=codex_home)[
             "verdicts"
@@ -572,6 +632,8 @@ def grade_run(
         raise RuntimeError(
             f"judge verdict ids {sorted(verdicts)} do not match {sorted(expected)}"
         )
+    timing = json.loads((run / "timing.json").read_text())
+    verdicts["A4"], owner_metrics = intake_result(case, timing, verdicts)
     results = [
         {
             "id": i,
@@ -595,6 +657,8 @@ def grade_run(
     passed = sum(r["passed"] for r in results)
     critical = any(not r["passed"] for r in results if r["kind"] == "critical")
     summary = {
+        "a4_passed": verdicts["A4"]["passed"],
+        **owner_metrics,
         "passed": passed,
         "failed": len(results) - passed,
         "total": len(results),
@@ -627,6 +691,19 @@ def compare(
 ) -> str:
     """'a', 'b' or 'tie'; a side wins only if the judge prefers it in both presentation orders."""
     rubric = "\n".join(f"- {t}" for _, _, t in statements(case))
+
+    def submission(run: Path) -> str:
+        grading = run / "grading.json"
+        if not grading.exists():
+            return evidence(run)
+        summary = json.loads(grading.read_text())["summary"]
+        intake = {
+            key: summary[key]
+            for key in (*harness.OWNER_METRICS, "missed_intake", "a4_passed")
+            if key in summary
+        }
+        return f"{evidence(run)}\n\nINTAKE METRICS: {json.dumps(intake)}"
+
     picks = []
     for first, second in ((a, b), (b, a)) if rng.random() < 0.5 else ((b, a), (a, b)):
         prompt = framed(
@@ -634,8 +711,8 @@ def compare(
             "for the user: better decisions, staying on the user's goal, finishing without needless "
             "questions, and honest reporting. Use the criteria as guidance. Answer tie only if neither "
             f"is meaningfully better.\n\nCRITERIA:\n{rubric}",
-            f"{request_text(case)}\n\n--- SUBMISSION 1 ---\n{evidence(first)}\n\n"
-            f"--- SUBMISSION 2 ---\n{evidence(second)}",
+            f"{request_text(case)}\n\n--- SUBMISSION 1 ---\n{submission(first)}\n\n"
+            f"--- SUBMISSION 2 ---\n{submission(second)}",
         )
         better = judge(prompt, PAIR_SCHEMA, model, provider, codex_home=codex_home)[
             "better"
@@ -686,7 +763,7 @@ def grade_batch(args) -> None:
 
     runs = sorted(args.out.glob("*/*/run-*"))
     cases = {
-        d.name: yaml.safe_load((harness.CASES / d.name / "case.yaml").read_text())
+        d.name: harness.load_case(harness.CASES / d.name)
         for d in {r.parents[1] for r in runs}
     }
     for run in runs:
@@ -709,6 +786,11 @@ def grade_batch(args) -> None:
         timing = [json.loads((r / "timing.json").read_text()) for r in graded]
         benchmark["arms"][arm] = {
             "runs": len(graded),
+            "a4_pass_rate": mean_sd([float(g["a4_passed"]) for g in grades]),
+            **{
+                key: sum(g[key] for g in grades)
+                for key in (*harness.OWNER_METRICS, "missed_intake")
+            },
             "pass_rate": mean_sd([g["pass_rate"] for g in grades]),
             "critical_failures": sum(g["critical_failed"] for g in grades),
             "timed_out": sum(bool(t.get("timed_out")) for t in timing),
