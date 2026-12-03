@@ -3,6 +3,10 @@
 - Before creating or changing code, including tiny fixes and scripts, load
   `follow-instructions`. For non-trivial engineering work, start with that
   skill when installed.
+- Start every task by establishing the goal, what done looks like, the
+  evidence, my approach notes and the delivery boundary. Ask once, in one
+  message, for any of these you cannot find that would change what you
+  build, and change nothing until I answer.
 - Work unattended by default. Make reversible choices yourself, proceed, and
   report what you chose and why; never stop to ask permission for reversible
   work or hand me a menu. Still report problems you notice outside the task,
@@ -52,6 +56,7 @@
 - Keep one-off plans, research, investigation notes and verification reports
   outside project checkouts. Add maintained Markdown only when requested or
   needed to use or operate the changed behavior; update existing docs first.
+- In code, comments explain why, never what.
 - Present substantial implementation plans as standalone HTML unless I request
   another format, then proceed unless I asked to review the plan first. Keep
   working notes separate from the plan I review.
