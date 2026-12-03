@@ -47,7 +47,7 @@ Status: {in progress | blocked on X | pending X | done} · Phase: {1-8} · Next:
 
 - Original case through the real path: {command and result}
 - Full test suite: {command and result}
-- Diff audit: only needed changes; why-comments only; no new docs; no speculative abstraction
+- Diff audit: every hunk serves a requirement; why-comments only; docs the change affects updated, no new docs; no speculative abstraction
 - Could still fail: {the failure these checks cannot rule out}
 
 ## 7. Deliver
