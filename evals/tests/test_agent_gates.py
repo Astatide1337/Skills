@@ -770,6 +770,28 @@ class StopHookTests(unittest.TestCase):
         result = self.hook("stop", repo)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_pushed_feature_branch_removal_still_blocks(self):
+        repo, remote = self.remote_repo()
+        self.hook("session-start", repo)
+        git(repo.path, "checkout", "-q", "-b", "feat")
+        repo.write({"tests/test_orgs.py": ONE_PY_TEST})
+        repo.commit("drop a test")
+        git(repo.path, "push", "-q", "-u", "origin", "feat")
+        result = self.hook("stop", repo)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("test_orgs.py", result.stderr)
+
+    def test_uncommitted_start_keeps_its_snapshot(self):
+        repo, remote = self.remote_repo()
+        repo.write({"tests/test_draft.py": PY_TESTS})
+        self.hook("session-start", repo)
+        self.land_on_remote(remote, {"app.py": "x = 1\n"})
+        git(repo.path, "pull", "-q", "--ff-only")
+        (repo.path / "tests/test_draft.py").unlink()
+        result = self.hook("stop", repo)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("test_draft.py", result.stderr)
+
     def test_unpushed_removal_still_blocks_with_a_remote(self):
         repo, remote = self.remote_repo()
         self.hook("session-start", repo)
