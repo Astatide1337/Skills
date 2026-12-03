@@ -17,7 +17,7 @@ Delivery defaults: implementation includes a commit, push and scoped PR, and mer
 
 ## 2. Workspace
 
-For changes, work in a task-owned worktree on a branch named `<type>/<issue>-<slug>`, created from the freshly fetched default branch, unless the task already has a scoped workspace. Record the path, branch and base SHA, the test and lint commands, the CI workflows and the merge rules. Use `skill:production-safety` before touching shared or unverified targets.
+For changes, use the checkout you were given if it is already a task branch or worktree. Otherwise create a worktree on a branch named `<type>/<issue>-<slug>` from the freshly fetched default branch. The result must end where the owner looks: a pushed branch and PR, or, when there is no remote or the work is local-only, the task commits brought back into the checkout you were given. Record the path, branch and base SHA, the test and lint commands, the CI workflows and the merge rules. Use `skill:production-safety` before touching shared or unverified targets.
 
 ## 3. Context
 
