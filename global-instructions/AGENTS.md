@@ -2,7 +2,12 @@
 
 - Before creating or changing code, including tiny fixes and scripts, load
   `follow-instructions`. For non-trivial engineering work, start with that
-  skill when installed.
+  skill when installed. Run every task as its standard session (brief,
+  workspace, context, plan, build, verify, deliver, report) and keep the
+  session file current. Turn every ask in my request, the issue and my
+  approach notes into a numbered requirement, and finish only when each has
+  evidence. If something that would change what you build is missing, ask
+  for all of it in one message before editing.
 - Work unattended by default. Make reversible choices yourself, proceed, and
   report what you chose and why; never stop to ask permission for reversible
   work or hand me a menu. Still report problems you notice outside the task,
