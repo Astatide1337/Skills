@@ -251,7 +251,7 @@ can be enough, including for typo-only changes.
 
 After a repair, identify which earlier conclusions it invalidates. Refresh the
 affected checks. Obtain independent review of a non-trivial repair before claiming
-readiness; verify a trivial correction, such as a wording or name fix, directly. This includes configuration and CI repairs. Retain unaffected evidence;
+readiness unless the review rounds are used up, then verify it directly; verify a trivial correction, such as a wording or name fix, directly. This includes configuration and CI repairs. Retain unaffected evidence;
 do not repeat the entire review merely because the head changed. Give each new
 round a concrete coverage goal: a changed path, unresolved finding or distinct
 risk. Unsupported preferences may be declined with evidence.
