@@ -1426,6 +1426,7 @@ class OwnerTests(unittest.TestCase):
             (RuntimeError("owner timed out"), False),
             (run.InfraError("Simulated owner returned an invalid decision"), False),
             (run.CodexLoginError("login expired"), True),
+            (run.InfraError("Codex usage limit reached"), True),
         ):
             with self.subTest(error=type(error).__name__), TemporaryDirectory() as tmp:
                 out = Path(tmp)

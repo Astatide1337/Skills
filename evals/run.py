@@ -1052,6 +1052,11 @@ def run_agent(
         except CodexLoginError as exc:
             args.guard.stop(str(exc))
             raise
+        except InfraError as exc:
+            if "usage limit" in str(exc):
+                args.guard.stop(str(exc))
+                raise
+            raise InfraError(f"Simulated owner failed: {exc}") from exc
         except RuntimeError as exc:
             # One bad owner call voids this run only; a rerun repeats it.
             raise InfraError(f"Simulated owner failed: {exc}") from exc
