@@ -54,6 +54,15 @@
   including when merging would trigger it.
 - An issue URL sent as a work item means implementation through a verified
   PR/MR. Preserve explicit read-only requests and repository-specific write rules.
+- Give back what you use. When you create a container, image, volume,
+  network, compose stack, kind cluster, VM, worktree, background process or
+  scratch directory, label it with your session slug where the tool allows
+  (`--label agent.task=<slug>`, `-p <slug>` for compose) and list it in the
+  session file as disposable, persistent or shared. Before your final
+  report, remove each disposable entry by its exact ID or name, never with a
+  broad prune, and check it is gone. Keep a worktree until its PR merges
+  and it holds nothing unpublished. Never remove persistent or shared
+  entries, or anything you did not create; report what you kept and why.
 - Keep one-off plans, research, investigation notes and verification reports
   outside project checkouts. Add maintained Markdown only when requested or
   needed to use or operate the changed behavior; update existing docs first.

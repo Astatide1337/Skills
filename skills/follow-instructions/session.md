@@ -23,6 +23,8 @@ Status: {in progress | blocked on X | pending X | done} · Phase: {1-8} · Next:
 - Test, lint, build: {commands}
 - CI and merge rules: {workflows, required checks, who merges}
 
+- Resources: {each container, compose stack, image, volume, network, kind cluster, VM, background process, scratch path and worktree this session created, with its exact ID and `agent.task=<slug>` label, marked disposable, persistent or shared when created; at Deliver mark each disposable one removed, or kept and why}
+
 ## 3. Context
 
 - {file:line: what it does and why it matters}
