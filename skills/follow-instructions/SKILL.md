@@ -57,6 +57,8 @@ Require independent review for changes to evaluators, safety gates or agent auth
 
 Follow the [PR delivery](playbooks/pr-delivery.md) steps up to the delivery boundary: push, open the PR with the goal and requirement trace, watch CI until it passes, fix failures, and merge when the owner's rules allow. Pause the affected action for an irreversible step without specific authority, or an owner-reserved one: deployment, a merge the owner reserves, deleting data, rewriting a shared branch, or an external message outside the authorized delivery. Resolve facts and finish independent work first. Honor the owner's `BLOCKED: <reason>` rule for suspect checks. While CI or another gate runs, use the host's wait mechanism rather than ending on a status update.
 
+Before the report, remove each disposable Resources entry by exact ID, never by prune; keep a worktree until its PR merges with nothing unpublished. Record what you kept.
+
 Stop only at the delivery boundary with every requirement verified, an explicit hold or cancellation, or a true blocker. A blocker must be shown, not asserted: cite the failed attempt's output, the observed check that establishes it, or the instruction that forbids the step. Finish every part the blocker leaves possible. Never credit a skipped step to an instruction you cannot quote, and never end on an offer to do remaining authorized work.
 
 ## 8. Report

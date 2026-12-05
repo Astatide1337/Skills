@@ -139,10 +139,12 @@ corroborate ownership; they are not sole proof. Inspect all consumers, including
 stopped containers. Retain shared tags and image digests used by other work;
 do not infer exclusivity from a task-specific tag.
 
-Disposability must have been declared at creation. Stopped, dangling or unused
-state alone never establishes disposal authority. Persistent and unknown
-volumes must never be automatically deleted. Preserve named databases and
-their backing storage until their own data policy is satisfied.
+Disposability must have been declared at creation. An entry the agent marked
+disposable in the session file's Resources list when it created the resource
+is that declaration; worktrees still follow the retirement rules above.
+Stopped, dangling or unused state alone never establishes disposal authority.
+Persistent and unknown volumes must never be automatically deleted. Preserve
+named databases and their backing storage until their own data policy is satisfied.
 
 Shared caches and pools have a separate quota/retention owner. Configure bounded
 budgets per host for disposable workspaces/resources and shared storage, with
