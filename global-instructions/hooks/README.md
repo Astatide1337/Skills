@@ -12,10 +12,10 @@ all agent actions safe or prove that every requested outcome is complete.
 
 | Piece | When | Effect |
 |---|---|---|
-| `agent_gates.py session-start` | Session start | Snapshots the repository's working tree, including uncommitted and untracked files. |
+| `agent_gates.py session-start` | Session start | Snapshots the repository's working tree, including uncommitted and untracked files, and lists existing Docker containers, images, volumes, custom networks and kind clusters. |
 | `agent_gates.py guard` | Before `Bash`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit` | Snapshots any other repository the tool is about to touch. Refuses `--no-verify`, `git commit -n`, `HUSKY=0`, `SKIP=…`, `core.hooksPath` changes, and edits to the gate's state or Claude Code's hook settings. |
 | `agent_gates.py format` | After `Edit`, `Write`, `MultiEdit` | Formats the file with the project's own Biome, Prettier, Ruff or gofmt, when the project configures one. Never runs a binary committed to the repository. |
-| `agent_gates.py stop` | Before the agent stops | For every repository that changed this session, runs the integrity check and the verify command. Blocks failed stops within the retry limit below. |
+| `agent_gates.py stop` | Before the agent stops | For every repository that changed this session, runs the integrity check and the verify command. Blocks failed stops within the retry limit below. Flags local resources the session created and left behind. |
 | `test_integrity.py` | Locally or in CI | Fails on removed tests, new skip/only/todo markers in existing tests, and edits to lint, type, test-runner or verify configuration. Reports workflow edits without failing. |
 | `.github/workflows/test-integrity.yml` | Pull requests in application repositories | Runs the integrity check against the base branch. A human approves an intentional change with a label. |
 
@@ -28,6 +28,7 @@ all agent actions safe or prove that every requested outcome is complete.
 - **On failure,** the agent sees the last 80 lines of output and is told to fix the cause, not the check. Each turn gets 3 attempts. After that the agent may stop, with a notice that the work is unverified, and that unchanged tree is not verified again. A new turn starts fresh.
 - **Avoids rerunning.** A passing tree is remembered, including any report files verify writes, so stopping again without changes does not rerun verify. A timed-out verify has its whole process group stopped.
 - **Integrity findings** appear even while verify fails. A finding blocks once and asks the agent to restore the check, or to name each item if you asked for the change. After that you get a notice on every stop instead, so you always see it. An approved finding does not block again when unrelated files change.
+- **Leftover resources** are Docker containers, images, volumes and custom networks, and kind clusters, that appear after the session-start listing and still exist at stop. Each is shown with its exact removal command. A new set blocks once; after that the same set is a notice on every stop, so a resource kept on purpose does not trap the agent. A kind whose tool is missing or whose daemon does not answer is skipped rather than treated as clean, and sessions with no start listing are not checked. Resources other software creates during the session are listed too. Set `AGENT_GATES_RESOURCES=off` to skip this check.
 - **Internal errors** produce a "this stop was not checked" notice rather than passing silently.
 
 State lives in `${XDG_STATE_HOME:-~/.local/state}/agent-gates/`; override it with `AGENT_GATES_STATE`. `AGENT_VERIFY_TIMEOUT` defaults to 540 seconds.

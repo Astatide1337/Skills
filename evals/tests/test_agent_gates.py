@@ -502,6 +502,7 @@ class StopHookTests(unittest.TestCase):
         self.env = {
             **os.environ,
             "AGENT_GATES_STATE": str(self.root / "state"),
+            "AGENT_GATES_RESOURCES": "off",
             "AGENT_GATES_TRUSTED": str(self.root),
         }
         self.env.pop("AGENT_VERIFY_CMD", None)
@@ -1004,3 +1005,123 @@ class StopHookTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+FAKE_TOOL = """#!/bin/sh
+# Prints the resources a test put in $FAKE_RESOURCES for this listing command.
+exec python3 - "$0" "$@" <<'PY'
+import json, os, sys
+tool, args = os.path.basename(sys.argv[1]), sys.argv[2:]
+state = json.load(open(os.environ["FAKE_RESOURCES"]))
+if state.get("down"):
+    sys.exit(1)
+kind = {
+    ("docker", "ps"): "container",
+    ("docker", "images"): "image",
+    ("docker", "volume"): "volume",
+    ("docker", "network"): "network",
+    ("kind", "get"): "kind cluster",
+}[(tool, args[0])]
+print("\\n".join(state.get(kind, [])))
+PY
+"""
+
+
+class LeftoverResourceTests(unittest.TestCase):
+    """The stop gate flags local resources the session created and left behind."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        for tool in ("docker", "kind"):
+            script = bin_dir / tool
+            script.write_text(FAKE_TOOL)
+            script.chmod(0o755)
+        self.resources = self.root / "resources.json"
+        self.workdir = self.root / "work"
+        self.workdir.mkdir()
+        self.env = {
+            **os.environ,
+            "PATH": f"{bin_dir}:/usr/bin:/bin",
+            "FAKE_RESOURCES": str(self.resources),
+            "AGENT_GATES_STATE": str(self.root / "state"),
+            "AGENT_GATES_TRUSTED": str(self.root),
+        }
+        self.env.pop("AGENT_VERIFY_CMD", None)
+
+    def present(self, **kinds):
+        self.resources.write_text(json.dumps({k.replace("_", " "): v for k, v in kinds.items()}))
+
+    def hook(self, event, active=False):
+        return subprocess.run(
+            [sys.executable, str(GATES), event],
+            input=json.dumps({"session_id": "s1", "cwd": str(self.workdir), "stop_hook_active": active}),
+            capture_output=True,
+            text=True,
+            env=self.env,
+            check=False,
+        )
+
+    def test_created_container_blocks_once_with_its_exact_removal_command(self):
+        self.present(container=["a" * 64])
+        self.hook("session-start")
+        self.present(container=["a" * 64, "b" * 64])
+
+        first = self.hook("stop")
+        self.assertEqual(first.returncode, 2, first.stderr)
+        self.assertIn("docker rm -f bbbbbbbbbbbb", first.stderr)
+        self.assertNotIn("aaaaaaaaaaaa", first.stderr)
+
+        second = self.hook("stop", active=True)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertIn("bbbbbbbbbbbb", second.stdout)
+
+    def test_removed_resources_pass_silently(self):
+        self.present(container=[], image=[])
+        self.hook("session-start")
+        self.present(container=[], image=[])
+
+        result = self.hook("stop")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "")
+
+    def test_preexisting_resources_are_not_blamed(self):
+        self.present(volume=["user-db"], kind_cluster=["mine"])
+        self.hook("session-start")
+
+        result = self.hook("stop")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("user-db", result.stdout + result.stderr)
+
+    def test_new_image_volume_network_and_cluster_are_each_listed(self):
+        self.present(image=[], volume=[], network=[], kind_cluster=[])
+        self.hook("session-start")
+        self.present(
+            image=["sha256:" + "c" * 64], volume=["task-db"], network=["d" * 64], kind_cluster=["keel"]
+        )
+
+        result = self.hook("stop")
+        self.assertEqual(result.returncode, 2)
+        for expected in (
+            "docker rmi cccccccccccc",
+            "docker volume rm task-db",
+            "docker network rm dddddddddddd",
+            "kind delete cluster --name keel",
+        ):
+            self.assertIn(expected, result.stderr)
+
+    def test_unobservable_daemon_is_not_treated_as_clean_or_blocking(self):
+        self.present(container=["a" * 64])
+        self.hook("session-start")
+        self.resources.write_text(json.dumps({"down": True}))
+
+        result = self.hook("stop")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_session_without_a_snapshot_is_not_checked(self):
+        self.present(container=["e" * 64])
+        result = self.hook("stop")
+        self.assertEqual(result.returncode, 0, result.stderr)

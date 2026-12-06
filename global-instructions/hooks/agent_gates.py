@@ -123,6 +123,7 @@ def default_state() -> dict:
         "given_up": [],
         "acknowledged": [],
         "completion": {},
+        "resources": {},
     }
 
 
@@ -509,6 +510,7 @@ def handle_stop(payload: dict) -> int:
     try:
         for root in roots:
             check_repository(root, state, started, blocks, notices, noted)
+        check_resources(state, blocks, notices)
     finally:
         save_state(session, state)
     if blocks:
@@ -678,10 +680,96 @@ def handle_format(payload: dict) -> int:
     return 0
 
 
+# Local resources an agent commonly creates and forgets. Each listing prints
+# one exact ID or name per line, which is also what its removal command takes.
+RESOURCE_LISTINGS = {
+    "container": (["docker", "ps", "-aq", "--no-trunc"], "docker rm -f {}"),
+    "image": (["docker", "images", "-q", "--no-trunc"], "docker rmi {}"),
+    "volume": (["docker", "volume", "ls", "-q"], "docker volume rm {}"),
+    "network": (
+        ["docker", "network", "ls", "-q", "--no-trunc", "--filter", "type=custom"],
+        "docker network rm {}",
+    ),
+    "kind cluster": (["kind", "get", "clusters"], "kind delete cluster --name {}"),
+}
+
+
+def resource_inventory() -> dict[str, list[str]]:
+    """List each resource kind that can be observed now.
+
+    A kind whose tool is missing, times out or fails (for example a stopped
+    Docker daemon) is left out: unknown is not the same as empty.
+    """
+    inventory: dict[str, list[str]] = {}
+    if os.environ.get("AGENT_GATES_RESOURCES") == "off":
+        return inventory
+    for kind, (command, _) in RESOURCE_LISTINGS.items():
+        if not shutil.which(command[0]):
+            continue
+        try:
+            result = subprocess.run(
+                command, capture_output=True, text=True, timeout=15, check=False
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if result.returncode == 0:
+            inventory[kind] = sorted(set(result.stdout.split()))
+    return inventory
+
+
+def leftover_resources(state: dict) -> list[tuple[str, str]]:
+    """Resources that appeared after the session's snapshot and still exist."""
+    before = state.get("resources") or {}
+    now_seen = resource_inventory()
+    return [
+        (kind, item)
+        for kind, items in now_seen.items()
+        if kind in before
+        for item in items
+        if item not in set(before[kind])
+    ]
+
+
+def short_id(item: str) -> str:
+    bare = item.removeprefix("sha256:")
+    return bare[:12] if re.fullmatch(r"[0-9a-f]{64}", bare) else item
+
+
+def check_resources(state: dict, blocks: list[str], notices: list[str]) -> None:
+    leftovers = leftover_resources(state)
+    if not leftovers:
+        return
+    lines = [
+        f"  - {kind} {short_id(item)}: {RESOURCE_LISTINGS[kind][1].format(short_id(item))}"
+        for kind, item in leftovers
+    ]
+    digest = "resources#" + hashlib.sha256(
+        "\n".join(f"{kind} {item}" for kind, item in leftovers).encode()
+    ).hexdigest()
+    if digest in state["acknowledged"]:
+        notices.append(
+            f"{len(leftovers)} resource(s) created this session remain:\n" + "\n".join(lines)
+        )
+        return
+    state["acknowledged"].append(digest)
+    blocks.append(
+        "Resources created during this session are still present:\n"
+        + "\n".join(lines)
+        + "\n\nRemove each one the finished work no longer needs, by the exact ID shown "
+        "(never a broad prune), and check it is gone. If one must stay, record it as "
+        "kept in the session file's Resources list and name it in your final message. "
+        "This set blocks only once."
+    )
+
+
 def handle_session_start(payload: dict) -> int:
     session = session_id(payload)
     state = load_state(session)
-    if record_start(state, repo_root(Path(payload.get("cwd") or os.getcwd()))):
+    changed = record_start(state, repo_root(Path(payload.get("cwd") or os.getcwd())))
+    if not state["resources"]:
+        state["resources"] = resource_inventory()
+        changed = True
+    if changed:
         save_state(session, state)
     return 0
 
