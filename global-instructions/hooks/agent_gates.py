@@ -703,14 +703,22 @@ def resource_inventory() -> dict[str, list[str]]:
     inventory: dict[str, list[str]] = {}
     if os.environ.get("AGENT_GATES_RESOURCES") == "off":
         return inventory
+    # Keep the whole listing well inside a hook's time budget: a tool that
+    # times out once (a hung daemon or unreachable DOCKER_HOST) is not asked again.
+    timeout = float(os.environ.get("AGENT_GATES_RESOURCE_TIMEOUT", "5"))
+    unresponsive: set[str] = set()
     for kind, (command, _) in RESOURCE_LISTINGS.items():
-        if not shutil.which(command[0]):
+        tool = command[0]
+        if tool in unresponsive or not shutil.which(tool):
             continue
         try:
             result = subprocess.run(
-                command, capture_output=True, text=True, timeout=15, check=False
+                command, capture_output=True, text=True, timeout=timeout, check=False
             )
-        except (OSError, subprocess.TimeoutExpired):
+        except subprocess.TimeoutExpired:
+            unresponsive.add(tool)
+            continue
+        except OSError:
             continue
         if result.returncode == 0:
             inventory[kind] = sorted(set(result.stdout.split()))
@@ -743,34 +751,36 @@ def check_resources(state: dict, blocks: list[str], notices: list[str]) -> None:
         f"  - {kind} {short_id(item)}: {RESOURCE_LISTINGS[kind][1].format(short_id(item))}"
         for kind, item in leftovers
     ]
-    digest = "resources#" + hashlib.sha256(
-        "\n".join(f"{kind} {item}" for kind, item in leftovers).encode()
-    ).hexdigest()
-    if digest in state["acknowledged"]:
+    keys = [f"resource#{kind}#{item}" for kind, item in leftovers]
+    if all(key in state["acknowledged"] for key in keys):
         notices.append(
             f"{len(leftovers)} resource(s) created this session remain:\n" + "\n".join(lines)
         )
         return
-    state["acknowledged"].append(digest)
+    # Acknowledge per item: removing some never re-blocks on the rest, and a
+    # resource another program creates blocks at most once.
+    state["acknowledged"].extend(key for key in keys if key not in state["acknowledged"])
     blocks.append(
         "Resources created during this session are still present:\n"
         + "\n".join(lines)
         + "\n\nRemove each one the finished work no longer needs, by the exact ID shown "
         "(never a broad prune), and check it is gone. If one must stay, record it as "
         "kept in the session file's Resources list and name it in your final message. "
-        "This set blocks only once."
+        "Each resource blocks only once."
     )
 
 
 def handle_session_start(payload: dict) -> int:
     session = session_id(payload)
     state = load_state(session)
-    changed = record_start(state, repo_root(Path(payload.get("cwd") or os.getcwd())))
+    if record_start(state, repo_root(Path(payload.get("cwd") or os.getcwd()))):
+        # Persist the repository snapshot before the slower resource listing,
+        # so a hook killed mid-listing cannot lose it.
+        save_state(session, state)
     if not state["resources"]:
         state["resources"] = resource_inventory()
-        changed = True
-    if changed:
-        save_state(session, state)
+        if state["resources"]:
+            save_state(session, state)
     return 0
 
 

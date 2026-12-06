@@ -1003,10 +1003,6 @@ class StopHookTests(unittest.TestCase):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 FAKE_TOOL = """#!/bin/sh
 # Prints the resources a test put in $FAKE_RESOURCES for this listing command.
 exec python3 - "$0" "$@" <<'PY'
@@ -1015,6 +1011,9 @@ tool, args = os.path.basename(sys.argv[1]), sys.argv[2:]
 state = json.load(open(os.environ["FAKE_RESOURCES"]))
 if state.get("down"):
     sys.exit(1)
+if state.get("hang"):
+    import time
+    time.sleep(30)
 kind = {
     ("docker", "ps"): "container",
     ("docker", "images"): "image",
@@ -1049,6 +1048,7 @@ class LeftoverResourceTests(unittest.TestCase):
             "FAKE_RESOURCES": str(self.resources),
             "AGENT_GATES_STATE": str(self.root / "state"),
             "AGENT_GATES_TRUSTED": str(self.root),
+            "AGENT_GATES_RESOURCE_TIMEOUT": "1",
         }
         self.env.pop("AGENT_VERIFY_CMD", None)
 
@@ -1125,3 +1125,41 @@ class LeftoverResourceTests(unittest.TestCase):
         self.present(container=["e" * 64])
         result = self.hook("stop")
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_removing_some_leftovers_does_not_block_again(self):
+        self.present(container=[], volume=[])
+        self.hook("session-start")
+        self.present(container=["b" * 64], volume=["task-db"])
+        self.assertEqual(self.hook("stop").returncode, 2)
+
+        self.present(container=[], volume=["task-db"])
+        result = self.hook("stop", active=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("task-db", result.stdout)
+
+    def test_a_new_resource_after_acknowledgement_blocks_once_for_itself(self):
+        self.present(container=[])
+        self.hook("session-start")
+        self.present(container=["b" * 64])
+        self.assertEqual(self.hook("stop").returncode, 2)
+
+        self.present(container=["b" * 64, "f" * 64])
+        again = self.hook("stop", active=True)
+        self.assertEqual(again.returncode, 2)
+        self.assertIn("ffffffffffff", again.stderr)
+        self.assertEqual(self.hook("stop", active=True).returncode, 0)
+
+    def test_hung_tool_is_skipped_and_repository_snapshot_survives(self):
+        repo = Repo(self.root, {"README.md": "x"}, name="hung")
+        self.workdir = repo.path
+        self.resources.write_text(json.dumps({"hang": True}))
+        started = self.hook("session-start")
+        self.assertEqual(started.returncode, 0, started.stderr)
+        state = json.loads((self.root / "state" / "s1.json").read_text())
+        self.assertIn(str(repo.path), state["starts"])
+        self.assertEqual(state["resources"], {})
+
+
+
+if __name__ == "__main__":
+    unittest.main()
