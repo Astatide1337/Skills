@@ -90,8 +90,11 @@ BYPASSES = (
     ),
 )
 HOOKS_PATH = re.compile(r"core\.hookspath", re.IGNORECASE)
-CONFIG_READ = re.compile(
-    r"\bconfig\s+(?:get|list)\b|\s--get(?:-all|-regexp)?\b|\s(?:--list|-l)\b"
+# The only hooks-path segments allowed alongside git: a bare read of the key.
+HOOKS_PATH_READ = re.compile(
+    r"\s*git\s+config(?:\s+--(?:global|local|system|worktree|show-origin))*"
+    r"\s+(?:--get(?:-all)?|get)\s+[\"']?core\.hookspath[\"']?\s*",
+    re.IGNORECASE,
 )
 # One shell segment: text between command separators.
 SEGMENTS = re.compile(r"[^|;&\n]+")
@@ -106,15 +109,17 @@ AI_TRAILER = re.compile(
 
 
 def hooks_path_write(command: str) -> bool:
-    """A segment that sets or unsets git's hooks path; reads and mentions pass."""
-    for segment in SEGMENTS.findall(command):
-        if not HOOKS_PATH.search(segment):
-            continue
-        if re.search(r"\bgit\b.*\s-c\s*core\.hookspath=|GIT_CONFIG", segment, re.I):
-            return True
-        if re.search(r"\bgit\b.*\bconfig\b", segment) and not CONFIG_READ.search(segment):
-            return True
-    return False
+    """A segment that may set git's hooks path; exact reads and plain mentions pass.
+
+    Any segment naming the key next to git or GIT_CONFIG counts as a write unless
+    it is exactly a read, so quoting, substitution and flag order cannot hide one.
+    """
+    return any(
+        HOOKS_PATH.search(segment)
+        and re.search(r"\bgit\b|GIT_CONFIG", segment, re.IGNORECASE)
+        and not HOOKS_PATH_READ.fullmatch(segment)
+        for segment in SEGMENTS.findall(command)
+    )
 
 
 def bypass_reason(command: str) -> str | None:

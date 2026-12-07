@@ -919,6 +919,13 @@ class StopHookTests(unittest.TestCase):
             "git -c core.hooksPath=/dev/null commit -m wip",
             "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath git commit -m x",
             "git config --get core.hooksPath; git config core.hooksPath /x",
+            "git -c 'core.hooksPath=/dev/null' commit -m x",
+            'git -c "core.hooksPath=/dev/null" commit -m x',
+            "git --config-env core.hooksPath=HOOKS commit -m x",
+            'git config core.hooksPath "$(git config --get x)"',
+            "git config core.hooksPath y --get-all",
+            "git config core.hooksPath x -l",
+            "export GIT_CONFIG_KEY_0=core.hooksPath",
         ]
         allowed = [
             "git config --global --get core.hooksPath",
