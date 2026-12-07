@@ -13,7 +13,7 @@ all agent actions safe or prove that every requested outcome is complete.
 | Piece | When | Effect |
 |---|---|---|
 | `agent_gates.py session-start` | Session start | Snapshots the repository's working tree, including uncommitted and untracked files, and lists existing Docker containers, images, volumes, custom networks and kind clusters. |
-| `agent_gates.py guard` | Before `Bash`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit` | Snapshots any other repository the tool is about to touch. Refuses `--no-verify`, `git commit -n`, `HUSKY=0`, `SKIP=…`, `core.hooksPath` changes, and edits to the gate's state or Claude Code's hook settings. |
+| `agent_gates.py guard` | Before `Bash`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit` | Snapshots any other repository the tool is about to touch. Refuses `--no-verify`, `git commit -n`, `HUSKY=0`, `SKIP=…`, `core.hooksPath` changes (reads are allowed), commit or merge messages that carry an AI `Co-Authored-By` or `*-Session` trailer, and edits to the gate's state or Claude Code's hook settings. |
 | `agent_gates.py format` | After `Edit`, `Write`, `MultiEdit` | Formats the file with the project's own Biome, Prettier, Ruff or gofmt, when the project configures one. Never runs a binary committed to the repository. |
 | `agent_gates.py stop` | Before the agent stops | For every repository that changed this session, runs the integrity check and the verify command. Blocks failed stops within the retry limit below. Flags local resources the session created and left behind. |
 | `test_integrity.py` | Locally or in CI | Fails on removed tests, new skip/only/todo markers in existing tests, and edits to lint, type, test-runner or verify configuration. Reports workflow edits without failing. |
@@ -192,7 +192,7 @@ python3 global-instructions/hooks/test_integrity.py --repo /path/to/app --base o
 
 - **Counting is a heuristic.** It is line-based for JS/TS, Python and Go, totaled per language, so moving tests between files is not a removal. It catches deleted and skipped tests; it cannot judge whether the remaining tests are any good. A new test file that skips itself, such as integration tests gated on an environment variable, does not count as weakening.
 - **Not everything is watched.** It covers Makefile and justfile only through the `verify` target and its prerequisites, and `package.json` only through check scripts and the scripts they call. It does not watch every possible test-selection setting.
-- **The guard matches patterns.** It catches common hook bypasses, not every way to disable a check. A required CI check provides another check at PR delivery.
+- **The guard matches patterns.** It catches common hook bypasses, not every way to disable a check. The trailer check reads only a message written in the command itself, not one from a `-F` file or an editor. A required CI check provides another check at PR delivery.
 - **Registrations are host-specific.** The Claude verification/guard/format
   example and Codex task-acceptance example register different commands. Confirm
   the selected host invokes the intended commands before relying on them.

@@ -88,8 +88,47 @@ BYPASSES = (
         re.compile(r"\bSKIP=\S+[^|;&\n]*\b(?:git|pre-commit)\b"),
         "SKIP= disables pre-commit checks",
     ),
-    (re.compile(r"core\.hooksPath"), "changing core.hooksPath disables git hooks"),
 )
+HOOKS_PATH = re.compile(r"core\.hookspath", re.IGNORECASE)
+CONFIG_READ = re.compile(
+    r"\bconfig\s+(?:get|list)\b|\s--get(?:-all|-regexp)?\b|\s(?:--list|-l)\b"
+)
+# One shell segment: text between command separators.
+SEGMENTS = re.compile(r"[^|;&\n]+")
+COMMIT_WRITERS = re.compile(
+    r"\bgit\b[^|;&\n]*\b(?:commit|commit-tree|merge)\b|\bgh\s+pr\s+merge\b"
+)
+AI_TRAILER = re.compile(
+    r"co-authored-by:[^\n]*\b(?:claude|anthropic|codex|openai|chatgpt|gpt|copilot"
+    r"|gemini|cursor|devin|aider|opencode)\b|\b(?:claude|codex|agent)-session:",
+    re.IGNORECASE,
+)
+
+
+def hooks_path_write(command: str) -> bool:
+    """A segment that sets or unsets git's hooks path; reads and mentions pass."""
+    for segment in SEGMENTS.findall(command):
+        if not HOOKS_PATH.search(segment):
+            continue
+        if re.search(r"\bgit\b.*\s-c\s*core\.hookspath=|GIT_CONFIG", segment, re.I):
+            return True
+        if re.search(r"\bgit\b.*\bconfig\b", segment) and not CONFIG_READ.search(segment):
+            return True
+    return False
+
+
+def bypass_reason(command: str) -> str | None:
+    reason = next((why for pattern, why in BYPASSES if pattern.search(command)), None)
+    if reason is None and hooks_path_write(command):
+        reason = "changing core.hooksPath disables git hooks"
+    if reason is None and COMMIT_WRITERS.search(command) and AI_TRAILER.search(command):
+        # shortcut: messages from -F files or an editor are not inspected; a
+        # commit-msg hook would cover them if the owner enables one.
+        reason = (
+            "commit messages must not carry AI co-author or session trailers "
+            "(owner rule); remove the trailer and commit again"
+        )
+    return reason
 VERIFY_GUIDANCE = (
     "Fix the cause in the code. Do not delete or skip tests, loosen lint or type "
     "settings, or edit the verify command to make this pass. If you believe the "
@@ -561,9 +600,7 @@ def handle_guard(payload: dict) -> int:
     if tool == "Bash":
         command = str(tool_input.get("command", ""))
         target = cwd
-        reason = next(
-            (why for pattern, why in BYPASSES if pattern.search(command)), None
-        )
+        reason = bypass_reason(command)
         if (
             reason is None
             and not literal_cat_read(command)
