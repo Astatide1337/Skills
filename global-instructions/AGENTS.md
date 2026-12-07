@@ -63,9 +63,13 @@
   broad prune, and check it is gone. Keep a worktree until its PR merges
   and it holds nothing unpublished. Never remove persistent or shared
   entries, or anything you did not create; report what you kept and why.
-- Keep one-off plans, research, investigation notes and verification reports
-  outside project checkouts. Add maintained Markdown only when requested or
-  needed to use or operate the changed behavior; update existing docs first.
+- Put all scratch work (one-off plans, research, notes, logs, verification
+  reports, fixtures and temporary files) in one directory per session under
+  `${TMPDIR:-/tmp}`, such as `/tmp/agent-<slug>/`, never in project
+  checkouts or home-directory caches; the session file stays in
+  `~/.local/state/agent-sessions`. Add maintained Markdown only when
+  requested or needed to use or operate the changed behavior; update
+  existing docs first.
 - Present substantial implementation plans as standalone HTML unless I request
   another format, then proceed unless I asked to review the plan first. Keep
   working notes separate from the plan I review.

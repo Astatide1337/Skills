@@ -63,7 +63,7 @@ Stop only at the delivery boundary with every requirement verified, an explicit 
 
 ## 8. Report
 
-The final message is the report itself, with nothing after it and not a link to it: a status line (done, blocked or pending, and on what), each requirement with its evidence, the delivery state (PR URL, head, CI, merge), decisions made, and what remains unverified. Keep scratch work outside the checkout, and enforce repeatable rules in code, types, lint, tests or CI at their owner.
+The final message is the report itself, with nothing after it and not a link to it: a status line (done, blocked or pending, and on what), each requirement with its evidence, the delivery state (PR URL, head, CI, merge), decisions made, and what remains unverified. Keep scratch work in `${TMPDIR:-/tmp}/agent-<slug>/`, and enforce repeatable rules in code, types, lint, tests or CI at their owner.
 
 ## Handoffs and resumption
 
