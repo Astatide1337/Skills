@@ -901,6 +901,70 @@ class StopHookTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 2)
 
+    def guard_codes(self, repo, commands):
+        return {
+            command: self.hook(
+                "guard", repo, tool_name="Bash", tool_input={"command": command}
+            ).returncode
+            for command in commands
+        }
+
+    def test_guard_blocks_hooks_path_writes_but_not_reads_or_mentions(self):
+        repo = self.verifying_repo(0)
+        blocked = [
+            "git config --global core.hooksPath /tmp/none",
+            "git config set core.hooksPath /tmp/none",
+            "git config --unset core.hooksPath",
+            "git config core.hookspath ''",
+            "git -c core.hooksPath=/dev/null commit -m wip",
+            "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath git commit -m x",
+            "git config --get core.hooksPath; git config core.hooksPath /x",
+            "git -c 'core.hooksPath=/dev/null' commit -m x",
+            'git -c "core.hooksPath=/dev/null" commit -m x',
+            "git --config-env core.hooksPath=HOOKS commit -m x",
+            'git config core.hooksPath "$(git config --get x)"',
+            "git config core.hooksPath y --get-all",
+            "git config core.hooksPath x -l",
+            "export GIT_CONFIG_KEY_0=core.hooksPath",
+            "git config \\\n  --global \\\n  core.hooksPath /x",
+        ]
+        allowed = [
+            "git config --global --get core.hooksPath",
+            "git config get core.hooksPath",
+            "git config --list | grep -i hookspath",
+            "grep -n hooksPath agent_gates.py",
+            "cat >> notes.md <<'EOF'\nthe guard mentions core.hooksPath\nEOF",
+        ]
+        for command, code in self.guard_codes(repo, blocked).items():
+            with self.subTest(command=command):
+                self.assertEqual(code, 2)
+        for command, code in self.guard_codes(repo, allowed).items():
+            with self.subTest(command=command):
+                self.assertEqual(code, 0)
+
+    def test_guard_blocks_ai_trailers_in_commit_messages(self):
+        repo = self.verifying_repo(0)
+        trailer = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+        blocked = [
+            f'git commit -m "fix" -m "{trailer}"',
+            f"git commit -F - <<'EOF'\nfix\n\n{trailer}\nEOF",
+            f"gh pr merge 5 --squash --body '{trailer}'",
+            "git merge --no-ff -m 'x\n\nco-authored-by: Codex <codex@openai.com>' b",
+            "git commit -m 'x' -m 'Codex-Session: 123'",
+        ]
+        allowed = [
+            "git commit -m 'fix' -m 'Co-Authored-By: Ada Lovelace <ada@example.com>'",
+            "git commit -m 'Block Claude trailers in the guard'",
+            f"grep -rn '{trailer}' docs",
+            "gh pr merge 5 --squash --subject 'fix (#5)' --body 'plain body'",
+        ]
+        for command, code in self.guard_codes(repo, blocked).items():
+            with self.subTest(command=command):
+                self.assertEqual(code, 2)
+        for command, code in self.guard_codes(repo, allowed).items():
+            with self.subTest(command=command):
+                self.assertEqual(code, 0)
+
     def test_guard_allows_literal_reads_of_protected_files(self):
         repo = self.verifying_repo(0)
         settings = repo.path / ".claude" / "settings.json"
