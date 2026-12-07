@@ -118,7 +118,7 @@ def hooks_path_write(command: str) -> bool:
         HOOKS_PATH.search(segment)
         and re.search(r"\bgit\b|GIT_CONFIG", segment, re.IGNORECASE)
         and not HOOKS_PATH_READ.fullmatch(segment)
-        for segment in SEGMENTS.findall(command)
+        for segment in SEGMENTS.findall(command.replace("\\\n", " "))
     )
 
 

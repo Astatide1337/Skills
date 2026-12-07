@@ -926,6 +926,7 @@ class StopHookTests(unittest.TestCase):
             "git config core.hooksPath y --get-all",
             "git config core.hooksPath x -l",
             "export GIT_CONFIG_KEY_0=core.hooksPath",
+            "git config \\\n  --global \\\n  core.hooksPath /x",
         ]
         allowed = [
             "git config --global --get core.hooksPath",
