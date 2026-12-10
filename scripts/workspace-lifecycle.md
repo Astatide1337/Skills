@@ -165,8 +165,8 @@ verified owner retirement.
 [OpenBot](https://github.com/nightly-labs/openbot) means nightly-labs/openbot.
 Keep its persistent application state and credentials separate from disposable
 T3 task worktrees; task completion never makes them disposable. Route engineering
-delegation through the documented native T3 controls where supported. Fleet
-owns machine-specific installation, persistent paths and operating procedures.
+delegation through the documented native T3 controls where supported. The brain's
+`fleet/` section owns machine-specific installation, persistent paths and operating procedures.
 
 ## Reconciliation and implementation acceptance
 
