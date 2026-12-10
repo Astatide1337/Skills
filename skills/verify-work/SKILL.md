@@ -37,6 +37,14 @@ repository declares another location. Do not default to platform-specific
 directories. The application owns its feature map and compatibility rules;
 the skill guides decisions and the CLI performs repeatable operations.
 
+A repository's feature map is `FEATURES.md` at its root: one `## <Feature>`
+section per feature with a one-sentence purpose, `- Code: <owner path>` and
+`- Verify: <command or flow> -> <what a pass looks like>`. Verify steps are
+read-only unless they say what they spend, post or change and whose approval
+that needs. Run the step for every feature a change touches, report the
+result, and fix a stale step or add, change or remove a section in the same
+change.
+
 For substantive acceptance, disputed quality or a changed verifier, read
 [independent acceptance](references/independent-acceptance.md). A separate chat
 or a candidate-written receipt does not protect checks from modification.

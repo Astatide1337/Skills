@@ -79,15 +79,15 @@
 - I primarily work in T3 Code. Prefer Codex Cloud or my native agent-work
   libvirt VM, kagent (`kagent-vm` on `sohim`), when tools, repository access and
   runtime support the task; state when execution falls back to the laptop.
-  kagent means this VM, not the kagent.dev Kubernetes framework. See Fleet's
-  [machine record](https://github.com/Astatide1337/fleet/blob/main/machines/kagent.md)
+  kagent means this VM, not the kagent.dev Kubernetes framework. See the brain's
+  [kagent record](https://github.com/Astatide1337/brain/blob/main/fleet/machines/kagent.md)
   for operations. OpenBot means [nightly-labs/openbot](https://github.com/nightly-labs/openbot).
-- When I say “fleet”, read the [Fleet repository](https://github.com/Astatide1337/fleet)
-  README, operations guide and relevant machine records before choosing targets
-  or procedures. Verify recorded state on the target; Fleet provides context,
-  not additional authority.
-
-- For who I am and cross-project decisions, read the [wiki decisions](https://github.com/Astatide1337/brain/tree/main/content/decisions).
+- The brain ([map](https://github.com/Astatide1337/brain/blob/main/AGENTS.md); local checkout `~/Desktop/brain`) holds who
+  I am, what I'm working on, why things were decided and where they run.
+  Read its map and only the pages the task needs. When I say “fleet”, read its
+  [fleet/](https://github.com/Astatide1337/brain/blob/main/fleet/CONTEXT.md) section before choosing targets or procedures.
+  Verify recorded state on the target; the brain provides context, not
+  additional authority.
 - Skills describes how to work; each repository's `AGENTS.md` supplies its local rules.
 - Enforce rules in types, lint, tests or CI when those tools can check them.
 

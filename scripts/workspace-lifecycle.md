@@ -24,10 +24,10 @@ host and any laptop fallback. T3 Code is the primary interface; a T3 thread or
 delegation receipt alone does not prove remote execution. Verify the worker's
 actual host/provider identity before claiming that work ran remotely.
 
-Use [Fleet](https://github.com/Astatide1337/fleet)'s README,
-[environment](https://github.com/Astatide1337/fleet/blob/main/docs/environment.md),
-[operations](https://github.com/Astatide1337/fleet/blob/main/docs/operations.md)
-and [kagent record](https://github.com/Astatide1337/fleet/blob/main/machines/kagent.md)
+Use the brain's [fleet README](https://github.com/Astatide1337/brain/blob/main/fleet/README.md),
+[environment](https://github.com/Astatide1337/brain/blob/main/fleet/docs/environment.md),
+[operations](https://github.com/Astatide1337/brain/blob/main/fleet/docs/operations.md)
+and [kagent record](https://github.com/Astatide1337/brain/blob/main/fleet/machines/kagent.md)
 for machine procedures. Keep versions, endpoints and setup there. This contract
 does not authorize remote setup or assert that an integration is verified.
 
@@ -165,8 +165,8 @@ verified owner retirement.
 [OpenBot](https://github.com/nightly-labs/openbot) means nightly-labs/openbot.
 Keep its persistent application state and credentials separate from disposable
 T3 task worktrees; task completion never makes them disposable. Route engineering
-delegation through the documented native T3 controls where supported. Fleet
-owns machine-specific installation, persistent paths and operating procedures.
+delegation through the documented native T3 controls where supported. The brain's
+`fleet/` section owns machine-specific installation, persistent paths and operating procedures.
 
 ## Reconciliation and implementation acceptance
 

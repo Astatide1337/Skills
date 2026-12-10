@@ -26,9 +26,9 @@ target before relying on them.
 
 ## Personal cluster and kagent discovery
 
-For personal cluster or kagent diagnosis, start with Fleet's
-`docs/operations.md` and `machines/kagent.md` (local checkout: `~/Desktop/Fleet`).
-kagent is the native VM on sohim; use Fleet's SSH and service procedures and
+For personal cluster or kagent diagnosis, start with the brain's
+`fleet/docs/operations.md` and `fleet/machines/kagent.md` (local checkout:
+`~/Desktop/brain`). kagent is the native VM on sohim; use those SSH and service procedures and
 verify its live identity before operations. Before personal-cluster queries,
 verify the context and namespace against current metadata and pass both
 explicitly. Rutgers is separate.
