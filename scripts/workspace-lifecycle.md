@@ -24,10 +24,10 @@ host and any laptop fallback. T3 Code is the primary interface; a T3 thread or
 delegation receipt alone does not prove remote execution. Verify the worker's
 actual host/provider identity before claiming that work ran remotely.
 
-Use [Fleet](https://github.com/Astatide1337/fleet)'s README,
-[environment](https://github.com/Astatide1337/fleet/blob/main/docs/environment.md),
-[operations](https://github.com/Astatide1337/fleet/blob/main/docs/operations.md)
-and [kagent record](https://github.com/Astatide1337/fleet/blob/main/machines/kagent.md)
+Use the brain's [fleet README](https://github.com/Astatide1337/brain/blob/main/fleet/README.md),
+[environment](https://github.com/Astatide1337/brain/blob/main/fleet/docs/environment.md),
+[operations](https://github.com/Astatide1337/brain/blob/main/fleet/docs/operations.md)
+and [kagent record](https://github.com/Astatide1337/brain/blob/main/fleet/machines/kagent.md)
 for machine procedures. Keep versions, endpoints and setup there. This contract
 does not authorize remote setup or assert that an integration is verified.
 
