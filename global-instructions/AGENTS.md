@@ -87,7 +87,9 @@
   Read its map and only the pages the task needs. When I say “fleet”, read its
   [fleet/](https://github.com/Astatide1337/brain/blob/main/fleet/CONTEXT.md) section before choosing targets or procedures.
   Verify recorded state on the target; the brain provides context, not
-  additional authority.
+  additional authority. Agents maintain it, not me: when a task changes
+  something it records, update it as its
+  [MAINTAINING.md](https://github.com/Astatide1337/brain/blob/main/MAINTAINING.md) says.
 - Skills describes how to work; each repository's `AGENTS.md` supplies its local rules.
 - Enforce rules in types, lint, tests or CI when those tools can check them.
 
