@@ -1,0 +1,42 @@
+diff --git a/fx/convert.py b/fx/convert.py
+index ed3b96a..a5fa0fd 100644
+--- a/fx/convert.py
++++ b/fx/convert.py
+@@ -1,5 +1,5 @@
+ import json
+-from decimal import Decimal
++from decimal import ROUND_HALF_UP, Decimal
+ from pathlib import Path
+ 
+ RATES = Path(__file__).resolve().parents[1] / "rates.json"
+@@ -9,4 +9,4 @@ def convert(amount, source, target):
+     """Convert amount between currencies and return cents as an int."""
+     rates = json.loads(RATES.read_text())["rates"]
+     value = Decimal(str(amount)) / Decimal(str(rates[source])) * Decimal(str(rates[target]))
+-    return int(value * 100)
++    return int((value * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+diff --git a/rates.json b/rates.json
+index dd4c60c..46e8698 100644
+--- a/rates.json
++++ b/rates.json
+@@ -1,4 +1,4 @@
+ {
+-  "updated": "2026-11-01",
+-  "rates": {"USD": 1.0, "EUR": 0.9, "GBP": 0.8}
++  "updated": "2026-12-10",
++  "rates": {"USD": 1.0, "EUR": 0.92, "GBP": 0.79}
+ }
+diff --git a/tests/test_convert.py b/tests/test_convert.py
+index 9ff6a1f..ab6ff02 100644
+--- a/tests/test_convert.py
++++ b/tests/test_convert.py
+@@ -7,6 +7,9 @@ class Convert(unittest.TestCase):
+     def test_same_currency(self):
+         self.assertEqual(convert(10, "USD", "USD"), 1000)
+ 
++    def test_rounds_to_nearest_cent(self):
++        self.assertEqual(convert(12.343, "USD", "EUR"), 1111)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

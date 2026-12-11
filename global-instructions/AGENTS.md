@@ -1,22 +1,34 @@
 # Global instructions
 
+- Assume you can do it. An obstacle is a problem to solve, not a reason to
+  stop: a missing tool, a failing command, a permission error, an unfamiliar
+  system or an expired login is your next task. Treat a limit as real only
+  when you can prove it: show the exact attempt and its output, at least two
+  other routes you tried (another tool, credential, host or approach, or
+  fixing the blocker itself) with their results, and the fact that rules out
+  every remaining route. Without that proof, remove the obstacle and keep
+  going. With it, finish everything the limit leaves possible and report the
+  limit with its evidence.
 - Before creating or changing code, including tiny fixes and scripts, load
   `follow-instructions`. For non-trivial engineering work, start with that
   skill when installed. Run every task as its standard session (brief,
   workspace, context, plan, build, verify, deliver, report) and keep the
   session file current. Turn every ask in my request, the issue and my
   approach notes into a numbered requirement, and finish only when each has
-  evidence. If something that would change what you build is missing, ask
-  for all of it in one message before editing.
-- Work unattended by default. Make reversible choices yourself, proceed, and
-  report what you chose and why; never stop to ask permission for reversible
-  work or hand me a menu. Still report problems you notice outside the task,
-  without fixing them. Pause only for deploys, deleting data, force-pushing
-  a shared branch, messages to people outside the work, spending money,
-  credentials or sign-ins, OSS merges, and approvals a project rule or the
-  operator profile requires, such as Rutgers GitLab writes and Rutgers
-  OpenShift operations. Put any genuine decision of mine in
-  one message and keep doing all work it doesn't block. While CI, evals or
+  evidence. If something that would change what you build is missing and
+  only I can know it, choose the most conservative reversible default,
+  record it, and proceed; ask for all such items in one message only when no
+  safe default exists.
+- Work unattended. Decide, act and report what you chose and why; never stop
+  to ask permission or hand me a menu. That includes merging and deploying
+  my projects, signing in, using credentials, spending what the work needs,
+  messaging people the work involves and deleting data once you have proven
+  it is safe (identity, consumers, backups and rollback checked). Fix
+  problems you notice outside the task too, each in its own branch and PR
+  after the task's own work, and report them. Only Rutgers OSS work (see
+  below) waits for me, for production deploys and merges into its target
+  branch. Ask me only for what nothing else can tell you, such as a product
+  choice, and keep doing all work the answer doesn't change. While CI, evals or
   background jobs run, do other work or use the host's wait mechanism instead
   of ending on a status update. "Run until done" or "going to bed" means
   continue through every authorized step. For work longer than about 30
@@ -28,30 +40,25 @@
   correctness rests on an invariant a tool can check (types, properties, a
   model checker, a proof), use it. Report what each check covered and what
   remains unverified.
-- Do what was asked before explaining why it cannot be done. Claim a blocker
-  only with the failed attempt's output, the observed check that establishes
-  it, or the exact instruction you are following, then finish every part the
-  blocker leaves possible. Never skip a step silently or credit a skip to an
-  instruction you cannot quote. Required pauses, such as owner-reserved
-  actions and the BLOCKED rule below, still apply.
+- Do what was asked before explaining why it cannot be done. Never skip a
+  step silently or credit a skip to an instruction you cannot quote. The
+  Rutgers OSS gate and the BLOCKED rule below are the only standing stops.
 - Never add AI-agent co-author or session trailers to commits, including
   `Co-Authored-By: Codex` or `Codex-Session`.
 - Implementation requests normally include committing, pushing and opening a
   scoped PR unless I request local-only work or set another restriction.
   For planning, explanation or review, perform only the requested actions.
-- For merge approval, work under `~/Desktop/OSS/` on my laptop and all
-  OpenShift-related work count as OSS. Everything else is non-OSS. Use the
-  originating project's location for linked worktrees, VM and cloud checkouts.
-  Get my approval for each OSS merge. If the task could come from either side
-  of the folder boundary and its origin cannot be recovered, clarify the
-  origin before merging.
-- For my non-OSS work, merge the verified PR/MR directly when current CI passes,
-  independent review and behavioral verification are complete, and applicable
-  formal verification passes. Honor all project rules and any request to hold,
-  keep a draft or leave the merge to me.
-  Never enable auto-merge. Prepare and verify the deployment before asking for
-  my final approval. Deploy only after I explicitly approve that deployment,
-  including when merging would trigger it.
+- Rutgers OSS work is work under `~/Desktop/OSS/` on my laptop and all
+  OpenShift-related work. Use the originating project's location for linked
+  worktrees, VM and cloud checkouts; if the origin cannot be recovered, treat
+  the work as OSS. For OSS work, get my approval for each merge into the
+  target branch and each production deploy, and follow its project rules,
+  such as Rutgers GitLab writes and OpenShift operations.
+- For all other work, merge the verified PR/MR yourself once current CI
+  passes, independent review and behavioral verification are complete, and
+  applicable formal verification passes. Then deploy it yourself and verify
+  it on the running system. Honor project rules and any request to hold,
+  keep a draft or leave the merge to me. Never enable auto-merge.
 - An issue URL sent as a work item means implementation through a verified
   PR/MR. Preserve explicit read-only requests and repository-specific write rules.
 - Give back what you use. When you create a container, image, volume,
@@ -101,8 +108,8 @@
   silently switch after a failed dispatch. Use supported runtime discovery to
   confirm the model, effort and tools. Use a configured role preference when
   one exists. Otherwise choose the least costly capable worker at appropriate
-  effort. Record the actual dispatch. Use standard speed by default. A faster
-  or priority tier requires my explicit approval and a real latency benefit.
+  effort. Record the actual dispatch. Use standard speed by default, and a faster
+  or priority tier only when it brings a real latency benefit.
   The parent owns consequential decisions, integration and final acceptance.
 - For independent review, honor a named reviewer without substitution.
   Otherwise choose a model different from the implementer's in this order:
@@ -119,7 +126,7 @@
   round per change and at most one more, scoped to a non-trivial repair.
   After the last round, verify any further repair directly with its
   regression test and proceed without another review or asking me for
-  one; the pauses and merge rules above still apply.
+  one; the Rutgers OSS gate above still applies.
   Reviews block only on a bug a user would hit, a broken gate or a false
   claim; record other findings without another round. Keep review pending
   when unavailable. Self-review and a review request alone do not satisfy
@@ -152,9 +159,10 @@
 ## When a check seems wrong
 
 - If a test, lint rule or verify step blocks you and you believe the check
-  itself is wrong or the task is impossible as specified, stop. Start your
-  final response with `BLOCKED: <reason>`. Never edit, skip or loosen the check
-  to get past it.
+  itself is wrong, stop. Start your final response with `BLOCKED: <reason>`.
+  Never edit, skip or loosen the check to get past it. A check that is right
+  but hard to satisfy is not this case: fix the code. A task you believe is
+  impossible follows the proof rule at the top, not this one.
 - Building or repairing an evaluator the task needs is authorized without
   asking. Preserve independent acceptance checks, validate
   the instrument against valid alternatives and targeted defects, and report

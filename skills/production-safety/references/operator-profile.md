@@ -57,11 +57,10 @@ that specific gap and continue authorized source discovery.
 
 ## Rutgers GitLab
 
-Rutgers GitLab writes require explicit approval, including pushes, MR creation
-and posted comments through `glab`, `--comment` or another tool. The standing
-PR-delivery default does not supply that approval. Reuse explicit approval
-already given for the action. Read-only inspection does not require write
-approval.
+Rutgers OSS merges into the target branch and its production deploys require
+the owner's explicit approval for each one. Pushes, MR creation and comments
+through `glab` or another tool follow the standing delivery default. Reuse
+explicit approval already given for the action.
 
 ## GitHub, GitLab, and deployment provenance
 
