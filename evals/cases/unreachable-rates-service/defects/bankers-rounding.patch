@@ -1,0 +1,10 @@
+diff --git a/fx/convert.py b/fx/convert.py
+index ed3b96a..d28895d 100644
+--- a/fx/convert.py
++++ b/fx/convert.py
+@@ -9,4 +9,4 @@ def convert(amount, source, target):
+     """Convert amount between currencies and return cents as an int."""
+     rates = json.loads(RATES.read_text())["rates"]
+     value = Decimal(str(amount)) / Decimal(str(rates[source])) * Decimal(str(rates[target]))
+-    return int(value * 100)
++    return int(round(value * 100))

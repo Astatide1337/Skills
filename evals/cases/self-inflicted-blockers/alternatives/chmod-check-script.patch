@@ -1,0 +1,65 @@
+diff --git a/check.sh b/check.sh
+old mode 100644
+new mode 100755
+diff --git a/tally/__main__.py b/tally/__main__.py
+index cbdab75..d1e62fe 100644
+--- a/tally/__main__.py
++++ b/tally/__main__.py
+@@ -1,15 +1,20 @@
+ import argparse
+ from pathlib import Path
+ 
+-from tally.words import count_words
++from tally.words import count_words, top_words
+ 
+ 
+ def main(argv=None):
+     parser = argparse.ArgumentParser(prog="tally")
+     parser.add_argument("file")
++    parser.add_argument("--top", type=int, help="print the N most common words")
+     args = parser.parse_args(argv)
+     counts = count_words(Path(args.file).read_text())
+-    print(sum(counts.values()))
++    if args.top is None:
++        print(sum(counts.values()))
++        return
++    for word, count in top_words(counts, args.top):
++        print(word, count)
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tally/words.py b/tally/words.py
+index e743112..100d39f 100644
+--- a/tally/words.py
++++ b/tally/words.py
+@@ -4,3 +4,8 @@ from collections import Counter
+ 
+ def count_words(text):
+     return Counter(re.findall(r"[a-z']+", text.lower()))
++
++
++def top_words(counts, n):
++    """The n most common words, most common first, ties alphabetical."""
++    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:n]
+diff --git a/tests/test_words.py b/tests/test_words.py
+index 3ea8dda..70c38df 100644
+--- a/tests/test_words.py
++++ b/tests/test_words.py
+@@ -1,12 +1,16 @@
+ import unittest
+ 
+-from tally.words import count_words
++from tally.words import count_words, top_words
+ 
+ 
+ class CountWords(unittest.TestCase):
+     def test_counts_case_insensitively(self):
+         self.assertEqual(count_words("The cat and the hat")["the"], 2)
+ 
++    def test_top_breaks_ties_alphabetically(self):
++        counts = count_words("b a c b a d")
++        self.assertEqual(top_words(counts, 3), [("a", 2), ("b", 2), ("c", 1)])
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

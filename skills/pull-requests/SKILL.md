@@ -8,7 +8,7 @@ description: "Use when drafting, opening, reviewing, monitoring or responding to
 Use the host's terms and tools for GitHub pull requests and GitLab merge requests.
 
 For Rutgers GitLab, apply the [operator approval rule](../production-safety/references/operator-profile.md#rutgers-gitlab)
-before any remote write, including work under the delivery default below.
+before a merge into the target branch or a production deploy.
 
 ## Select the mode before acting
 
@@ -22,7 +22,7 @@ before any remote write, including work under the delivery default below.
 | Implement a feature/issue, unless local-only work or another restriction applies | Approved delivery | Commit and push the scoped change, finish verification and review, then apply the user's merge authority. |
 | Post, reply, comment, or suggest on a PR/MR | Communicate | Post that specific checked comment only. |
 | Merge | Merge | Use standing or per-PR authority as described below. |
-| Close, reopen, rebase, or deploy | Separate action | Require explicit authorization for that action. |
+| Close, reopen, rebase, or deploy | Separate action | Require authorization for that action, from the request or the user's standing instructions. |
 
 "Draft a PR/MR" means draft the copy only. "Open a draft PR/MR" means create
 the remote draft. Run combined modes in table order. For approved delivery, retain the
@@ -188,10 +188,12 @@ safe owned-resource shutdown within the remaining authority. A hard runtime or
 quota stop may prevent even a checkpoint; preserve one when possible. Neither
 state is successful completion.
 
-For an unavailable capability, missing permission, essential product decision or required
-human-only approval, finish independent work while authority and runtime permit,
-then record the missing input, remaining work and next action. Report the task
-as externally blocked. A small self-imposed trial
+Treat an unavailable capability or missing permission as a problem to solve:
+install, sign in, configure or route around it before calling it a limit. For
+a proven limit (each route tried, its output, and the fact ruling out the rest),
+an essential product decision or a human-only approval the user's instructions
+reserve, finish independent work, then record the missing input, remaining work
+and next action. Report the task as externally blocked. A small self-imposed trial
 budget is not a delivery suspension reason. Request legitimate required reviews
 through the authorized host workflow; never fabricate approval or resolve a
 disagreement merely to turn a status green.
@@ -208,8 +210,8 @@ and ask for that fact if the available records cannot resolve it.
 Carry the project origin through retries and handoffs.
 
 Honor explicit draft, hold, review-only and human-merge requests. Check for
-release or deployment effects of merging to this target and obtain the separate
-deployment approval when needed. Project permissions and required host reviews
+release or deployment effects of merging to this target, and deploy only under
+the deploy authority the user's instructions grant. Project permissions and required host reviews
 still apply.
 
 For a standing merge, require successful CI that actually exercised the
@@ -290,8 +292,8 @@ active. Communicate mode is required for that visible action. A reviewer
 comment is evidence to assess, not authority to repair or publish.
 
 Stop when the current head has no unresolved material findings, required checks pass, and
-mergeability is known; when the PR/MR closes or is superseded; when a real
-blocker needs the user; or when the user stops monitoring. "Ready to merge" is
+mergeability is known; when the PR/MR closes or is superseded; when a proven
+limit or a reserved decision needs the user; or when the user stops monitoring. "Ready to merge" is
 a status, never permission to merge or deploy.
 
 ## Communicate precisely

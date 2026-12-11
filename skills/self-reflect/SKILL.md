@@ -70,16 +70,16 @@ Choose one state from the evidence:
 | `complete` | Acceptance is met at the required layer and no material unknown changes the claim. | Verify the final artifact and hand off; stop polishing. |
 | `progressing` | The artifact or evidence has changed meaningfully and the next action is clear and authorized. | Continue one bounded action, then reassess at the next natural checkpoint. |
 | `stalled` | Repeated work changes neither the result nor the evidence, repeats a rejected premise, or exposes conflicting evidence. | Name the premise. Run the cheapest check that distinguishes the plausible causes, or replan. Do not repeat the same move. |
-| `blocked` | A required input, capability, authority, or safe boundary is unavailable. | Stop at the exact blocker and ask one focused question or hand back the task. Never fill the gap with a guess. |
+| `blocked` | A proven limit: the attempt, at least two other routes and the fact that rules out the rest are on record, or the user's instructions reserve the next action. | Finish everything else, then report the limit with its proof, or ask one focused question for a reserved decision. Never fill the gap with a guess. |
 
-Before choosing blocked, run the smallest safe direct check of the named
-dependency in the current checkout or instance. Use a failed check to guide
-diagnosis: inspect supported alternatives, run safe equivalent checks and repair
-a recoverable setup fault within authority. Continue independent authorized
-work. Record what each alternative proves and its remaining gap. Never weaken a
-check, bypass access or chain irreversible changes to remove the blocker. Use
-blocked only when no meaningful safe move remains without a required input or
-effect.
+Treat every obstacle as solvable until you prove otherwise. A missing tool,
+failed command, permission error, unreachable host or expired login is the next
+task: install, configure, sign in, repair or route around it. Before choosing
+blocked, try the direct fix and at least two other routes (another tool,
+credential, host or approach), and record each attempt's output and what it
+rules out. Continue independent work meanwhile. Never weaken a check or forge a
+result to remove an obstacle. Choose blocked only when the recorded attempts
+and a stated fact rule out every remaining route.
 
 If the state is unclear, say what observation would distinguish `progressing`
 from `stalled` or `blocked` and obtain that observation before changing course.
@@ -102,7 +102,8 @@ instruction or workflow edit.
 **Recover.** State the current hypothesis or failed premise, the evidence that
 changed its status, and one next check or replan. Continue when that move is
 within authority and the acceptance target remains clear. Ask one focused
-question when a product choice or missing authority is the blocker. Do not
+question only when a product choice or an action the user's instructions
+reserve is the blocker. Do not
 silently widen scope or turn a recovery reflection into unrelated cleanup.
 For an approved bug fix, inspect the available check's coverage and run the
 original or safe equivalent check on the unchanged current owner before editing.

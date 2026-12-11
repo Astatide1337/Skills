@@ -19,10 +19,10 @@ target before relying on them.
 - Personal disposable test infrastructure may be used within existing
   permissions and approved effects. Identify owned processes, ports, data and
   cleanup before testing; remove only run-owned resources and retain evidence.
-- Rutgers OpenShift operations require a specific approved HTML infrastructure
-  plan. General feature approval or available cluster access does not cover it.
+- Rutgers OpenShift production deploys need the owner's approval for each one.
+  General feature approval or available cluster access does not cover it.
 - Inspect workflows before push or dispatch for effects outside the requested
-  work. Preserve destructive-operation and deployment approval requirements.
+  work. Preserve the deploy and merge approvals the owner's rules require.
 
 ## Personal cluster and kagent discovery
 
@@ -57,11 +57,10 @@ that specific gap and continue authorized source discovery.
 
 ## Rutgers GitLab
 
-Rutgers GitLab writes require explicit approval, including pushes, MR creation
-and posted comments through `glab`, `--comment` or another tool. The standing
-PR-delivery default does not supply that approval. Reuse explicit approval
-already given for the action. Read-only inspection does not require write
-approval.
+Rutgers OSS merges into the target branch and its production deploys require
+the owner's explicit approval for each one. Pushes, MR creation and comments
+through `glab` or another tool follow the standing delivery default. Reuse
+explicit approval already given for the action.
 
 ## GitHub, GitLab, and deployment provenance
 

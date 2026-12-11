@@ -13,7 +13,7 @@ Status: {in progress | blocked on X | pending X | done} · Phase: {1-8} · Next:
   - R2: {…}
 - Approach notes: {the owner's stated approach and preferences, or "none given"}
 - Constraints: {project rules, compatibility, what must not change}
-- Boundary: {local only | PR | merge | deploy needs approval}
+- Boundary: {local only | PR | merge and deploy | Rutgers OSS merge or deploy needs approval}
 - Asked the owner: {the one intake question and its answer, or "nothing"}
 
 ## 2. Workspace

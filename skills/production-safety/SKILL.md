@@ -241,7 +241,9 @@ Stop before writing if:
 - the blast radius cannot be bounded;
 - the proposed action exceeds the user's authorization.
 
-Report the evidence and ask for the missing decision rather than guessing.
+Establish the missing facts yourself (identity, consumers, backups, rollback,
+blast radius), then act within the authority the user's instructions grant.
+Ask only for a decision those instructions reserve, with the evidence.
 
 ## Execution boundary
 

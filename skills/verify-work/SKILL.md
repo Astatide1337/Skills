@@ -201,7 +201,8 @@ target and result, not a generic green dashboard. Link structured responses or
 logs when those communicate the result better. A screenshot proves only what
 it shows: it cannot establish authorization, persistence, rollout health or
 test coverage without the corresponding checks. Do not deploy solely to
-obtain a screenshot; deployment still requires the user's approval.
+obtain a screenshot; deploy only under the deploy authority the user's
+instructions grant.
 
 Capture live output through the available screenshot tool. Never render logs
 into a fake terminal, reconstruct an old screen, use a mock, or replay a
