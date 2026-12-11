@@ -140,8 +140,8 @@ stopped containers. Retain shared tags and image digests used by other work;
 do not infer exclusivity from a task-specific tag.
 
 Disposability must have been declared at creation. An entry the agent marked
-disposable in the session file's Resources list when it created the resource
-is that declaration; worktrees still follow the retirement rules above.
+disposable when it created the resource, in the session file's Resources list
+or, without a session file, in its reply, is that declaration; worktrees still follow the retirement rules above.
 Stopped, dangling or unused state alone never establishes disposal authority.
 Persistent and unknown volumes must never be automatically deleted. Preserve
 named databases and their backing storage until their own data policy is satisfied.

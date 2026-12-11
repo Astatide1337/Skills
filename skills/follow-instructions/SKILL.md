@@ -67,4 +67,4 @@ The final message is the report itself, with nothing after it and not a link to 
 
 ## Handoffs and resumption
 
-Start every worker brief with the Brief and the current plan unit. Give the exact candidate, permitted actions, evidence pointers, open gates and next action. Use [worker instructions](worker.md) for authorized delegation; keep decisions and integration with the parent. Record the actual dispatch. After a handoff or compaction, reread the session file and the latest user messages, check the current artifact, and continue at the next unchecked step.
+Start every worker brief with the Brief and the current plan unit. Give the exact candidate, permitted actions, evidence pointers, open gates and next action. Use [worker instructions](worker.md) for authorized delegation; keep decisions and integration with the parent. Record the actual dispatch. After a handoff or compaction, reread the session file (if one exists) and the latest user messages, check the current artifact, and continue at the next unchecked step.
