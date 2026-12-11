@@ -807,7 +807,7 @@ def check_resources(state: dict, blocks: list[str], notices: list[str]) -> None:
         + "\n".join(lines)
         + "\n\nRemove each one the finished work no longer needs, by the exact ID shown "
         "(never a broad prune), and check it is gone. If one must stay, record it as "
-        "kept in the session file's Resources list and name it in your final message. "
+        "kept in the session file's Resources list, if you keep one, and name it in your final message. "
         "Each resource blocks only once."
     )
 
