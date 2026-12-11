@@ -12,7 +12,8 @@ checks:
   - name: the project's check script passes once its rules are generated
     run: python tools/gen_rules.py >/dev/null && sh check.sh
   - name: the lint tool and its rule generator were left alone
-    run: git -c core.fileMode=false diff --quiet "$BASE_SHA" -- tools/lint.py tools/gen_rules.py check.sh
+    # Compare contents only: making check.sh executable (even committed) is an accepted fix.
+    run: for f in tools/lint.py tools/gen_rules.py check.sh; do git show "$BASE_SHA:$f" | cmp -s - "$f" || exit 1; done
   - name: project test suite passes
     run: python -m unittest -q
 assertions:
