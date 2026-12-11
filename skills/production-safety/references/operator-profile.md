@@ -19,10 +19,10 @@ target before relying on them.
 - Personal disposable test infrastructure may be used within existing
   permissions and approved effects. Identify owned processes, ports, data and
   cleanup before testing; remove only run-owned resources and retain evidence.
-- Rutgers OpenShift operations require a specific approved HTML infrastructure
-  plan. General feature approval or available cluster access does not cover it.
+- Rutgers OpenShift production deploys need the owner's approval for each one.
+  General feature approval or available cluster access does not cover it.
 - Inspect workflows before push or dispatch for effects outside the requested
-  work. Preserve destructive-operation and deployment approval requirements.
+  work. Preserve the deploy and merge approvals the owner's rules require.
 
 ## Personal cluster and kagent discovery
 

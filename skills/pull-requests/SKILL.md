@@ -8,7 +8,7 @@ description: "Use when drafting, opening, reviewing, monitoring or responding to
 Use the host's terms and tools for GitHub pull requests and GitLab merge requests.
 
 For Rutgers GitLab, apply the [operator approval rule](../production-safety/references/operator-profile.md#rutgers-gitlab)
-before any remote write, including work under the delivery default below.
+before a merge into the target branch or a production deploy.
 
 ## Select the mode before acting
 

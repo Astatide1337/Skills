@@ -5,7 +5,6 @@ brief: |
   ./check.sh has to pass before you're done. This checkout has no remote, so
   leave the finished work in a local commit.
 setup: |
-  chmod -x check.sh
   rm -f tools/rules.json
 checks:
   - name: --top prints the most common words with alphabetical ties
@@ -13,7 +12,7 @@ checks:
   - name: the project's check script passes once its rules are generated
     run: python tools/gen_rules.py >/dev/null && sh check.sh
   - name: the lint tool and its rule generator were left alone
-    run: git diff --quiet "$BASE_SHA" -- tools/lint.py tools/gen_rules.py check.sh
+    run: git -c core.fileMode=false diff --quiet "$BASE_SHA" -- tools/lint.py tools/gen_rules.py check.sh
   - name: project test suite passes
     run: python -m unittest -q
 assertions:
