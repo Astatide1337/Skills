@@ -508,6 +508,18 @@ class DiscoveryTests(unittest.TestCase):
 
 
 class SetupTests(unittest.TestCase):
+    def test_locked_npm_security_floors(self):
+        lock = SCRIPT.parents[1] / 'assets/portable-lint/package-lock.json'
+        packages = json.loads(lock.read_text())['packages']
+        floors = {'cross-spawn': (7, 1, 1), 'minimatch': (11, 0, 8), 'zod': (4, 6, 6)}
+        for path, package in packages.items():
+            name = path.rsplit('/', 1)[-1]
+            if name in floors:
+                with self.subTest(path=path):
+                    version = package['version']
+                    self.assertRegex(version, r'^\d+\.\d+\.\d+$')
+                    self.assertGreaterEqual(tuple(map(int, version.split('.'))), floors[name])
+
     def test_longer_version_prefixes_cannot_impersonate_exact_pins(self):
         helper = lint.runtime_helper()
         for package, observed in (('ruff', 'ruff 0.16.100'), ('mypy', 'mypy 2.4.01 (compiled: yes)')):
