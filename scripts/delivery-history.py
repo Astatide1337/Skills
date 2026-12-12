@@ -70,6 +70,7 @@ def sources(value, where, allow_empty=True):
         else:
             try:
                 url = urlsplit(locator)
+                _ = url.port  # urlsplit defers port validation until access.
                 valid = url.scheme == 'https' and bool(url.hostname) and url.username is None and url.password is None
             except ValueError:
                 valid = False
