@@ -15,6 +15,68 @@ spec.loader.exec_module(sync)
 
 
 class SyncTests(unittest.TestCase):
+    def test_identity_reads_nested_file_once(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            nested = root / 'assets/portable-lint/package.json'
+            nested.parent.mkdir(parents=True)
+            nested.write_text('{}')
+
+            with patch.object(Path, 'read_bytes', autospec=True, side_effect=Path.read_bytes) as reads:
+                sync.identity(root)
+            reads.assert_called_once_with(nested)
+
+    def test_identity_of_identical_trees(self):
+        with tempfile.TemporaryDirectory() as raw:
+            left, right = Path(raw) / 'left', Path(raw) / 'right'
+            for tree in (left, right):
+                tree.mkdir()
+            self.assertEqual(sync.identity(left), sync.identity(right))
+
+            for tree in (left, right):
+                (tree / 'assets/empty').mkdir(parents=True)
+                (tree / 'assets/file').write_text('same')
+                (tree / 'link').symlink_to('assets/file')
+            self.assertEqual(sync.identity(left), sync.identity(right))
+
+    def test_identity_tracks_nested_file_content_and_mode(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            nested = root / 'assets/scripts/check'
+            nested.parent.mkdir(parents=True)
+            nested.write_text('one')
+            nested.chmod(0o644)
+            original = sync.identity(root)
+
+            nested.write_text('two')
+            self.assertNotEqual(sync.identity(root), original)
+
+            nested.write_text('one')
+            nested.chmod(0o755)
+            self.assertNotEqual(sync.identity(root), original)
+
+    def test_identity_tracks_symlink_target(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            link = root / 'link'
+            link.symlink_to('first')
+            original = sync.identity(root)
+
+            link.unlink()
+            link.symlink_to('second')
+            self.assertNotEqual(sync.identity(root), original)
+
+    def test_identity_tracks_nested_path_presence(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            parent = root / 'assets/scripts'
+            parent.mkdir(parents=True)
+            (parent / 'existing').touch()
+            original = sync.identity(root)
+
+            (parent / 'empty').mkdir()
+            self.assertNotEqual(sync.identity(root), original)
+
     def test_instructions_preserve_custom_text_and_update_once(self):
         first = sync.instructions('My custom policy.\n', 'Old managed policy.\n')
         updated = sync.instructions(first + '\nMy other policy.\n', 'New managed policy.\n')

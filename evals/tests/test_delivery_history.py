@@ -177,6 +177,17 @@ class DeliveryHistory(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertNotIn('Traceback', result.stderr)
 
+    def test_https_locator_ports(self):
+        for port, expected in [('abc', 1), ('65536', 1), ('8443', 0)]:
+            with self.subTest(port=port):
+                value = record()
+                value['sources'][0]['locator'] = f'https://example.org:{port}/x'
+                self.put('a.json', value)
+                result = self.run_cli()
+                self.assertEqual(result.returncode, expected, result.stderr)
+                if expected:
+                    self.assertIn('record.sources: locator must be', result.stderr)
+
     def test_empty_history_is_not_evidence_of_success(self):
         result = self.run_cli('summary')
         self.assertEqual(result.returncode, 0)

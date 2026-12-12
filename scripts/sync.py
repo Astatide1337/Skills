@@ -24,7 +24,7 @@ def identity(path):
     if path.is_symlink():
         return ('link', os.readlink(path))
     if path.is_dir():
-        return [(str(p.relative_to(path)), identity(p)) for p in sorted(path.rglob('*'))]
+        return [(str(p.relative_to(path)), identity(p)) for p in sorted(path.iterdir())]
     if path.is_file():
         return (hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_mode & 0o777)
     return None
