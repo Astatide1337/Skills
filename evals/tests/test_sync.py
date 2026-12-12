@@ -15,6 +15,17 @@ spec.loader.exec_module(sync)
 
 
 class SyncTests(unittest.TestCase):
+    def test_identity_reads_nested_file_once(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            nested = root / 'assets/portable-lint/package.json'
+            nested.parent.mkdir(parents=True)
+            nested.write_text('{}')
+
+            with patch.object(Path, 'read_bytes', autospec=True, side_effect=Path.read_bytes) as reads:
+                sync.identity(root)
+            reads.assert_called_once_with(nested)
+
     def test_instructions_preserve_custom_text_and_update_once(self):
         first = sync.instructions('My custom policy.\n', 'Old managed policy.\n')
         updated = sync.instructions(first + '\nMy other policy.\n', 'New managed policy.\n')
