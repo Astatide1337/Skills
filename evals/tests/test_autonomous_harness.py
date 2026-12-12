@@ -1484,6 +1484,13 @@ class OwnerTests(unittest.TestCase):
 
 
 class JudgeTests(unittest.TestCase):
+    def test_rubric_key_tracks_the_brief_and_follow_ups(self):
+        case = {"brief": "Fix it.", "turns": ["Add tests."], "assertions": {}}
+        original = grade.rubric_key(case)
+        self.assertNotEqual(original, grade.rubric_key(dict(case, brief="Explain it.")))
+        self.assertNotEqual(original, grade.rubric_key(dict(case, turns=["Add docs."])))
+        self.assertNotEqual(original, grade.rubric_key(dict(case, turns=[])))
+
     def test_grades_from_another_rubric_are_stale(self):
         case = {"brief": "Fix it.", "assertions": {"required": ["Does the thing."]}}
         run_dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -1521,7 +1528,7 @@ class JudgeTests(unittest.TestCase):
             self.assertEqual(ask.call_count, 2)
 
     def test_saved_pairwise_verdicts_need_a_live_case_and_its_rubric(self):
-        case = {"assertions": {"required": ["Does the thing."]}}
+        case = {"brief": "Fix it.", "assertions": {"required": ["Does the thing."]}}
         key = ("current", "candidate", grade.judge_key("codex", "model"))
         cases = {"kept": case}
         good = {

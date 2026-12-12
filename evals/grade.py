@@ -524,7 +524,13 @@ def evidence(run: Path) -> str:
 def rubric_key(case: dict) -> str:
     """Fingerprint of what a run is graded against; a change makes saved grades stale."""
     rubric = json.dumps(
-        [statements(case), case.get("accepted", []), case.get("owner")], sort_keys=True
+        [
+            request_text(case),
+            statements(case),
+            case.get("accepted", []),
+            case.get("owner"),
+        ],
+        sort_keys=True,
     )
     return hashlib.sha256(rubric.encode()).hexdigest()[:16]
 
