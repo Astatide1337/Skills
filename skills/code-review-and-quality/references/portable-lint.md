@@ -24,8 +24,8 @@ partial setup stays visibly incomplete; choose a fresh path after investigating.
 Lint and doctor never install or repair tooling. Runtime files are trusted,
 reviewed tooling; version/lock checks are not a malicious-runtime sandbox.
 
-Pins: Ruff 0.16.10, Mypy 2.4.0, ESLint 10.12.0,
-typescript-eslint 8.71.1, TypeScript 6.0.2, official Hooks 7.1.1.
+Pins: Ruff 0.16.10, Mypy 2.4.0, ESLint 10.15.0,
+typescript-eslint 8.73.0, TypeScript 6.0.2, official Hooks 7.1.1.
 Python transitive versions/hashes are in `assets/portable-lint/requirements.lock`;
 JavaScript versions/integrity are in its `package-lock.json`.
 
