@@ -68,7 +68,7 @@ try {
     read(file);
   }
   const require = createRequire(path.join(runtime, 'package.json'));
-  const pins = { eslint: '10.12.0', 'typescript-eslint': '8.71.1', typescript: '6.0.2', 'eslint-plugin-react-hooks': '7.1.1' };
+  const pins = { eslint: '10.15.0', 'typescript-eslint': '8.73.0', typescript: '6.0.2', 'eslint-plugin-react-hooks': '7.1.1' };
   read(path.join(runtime, 'package.json'));
   read(path.join(runtime, 'package-lock.json'));
   for (const [name, version] of Object.entries(pins)) {
