@@ -48,16 +48,17 @@ also require the project’s own tools.
 ## Install for every agent on a machine
 
 One root-owned copy covers both hosts, including agents started by T3 or
-OpenBot. Codex reads it as managed hooks, which need no per-user trust review.
+OpenBot. Codex reads it as system hooks, which need no per-user trust review.
 
 ```sh
 sudo scripts/install-managed-gates.sh <commit> codex claude
 ```
 
-It writes `/etc/codex/requirements.toml`, `/etc/claude-code/managed-settings.json`
+It writes `/etc/codex/hooks.json`, `/etc/claude-code/managed-settings.json`
 and the hook bundle under `/usr/local/lib/agent-gates/<commit>`. Leave out
 `claude` where `~/.claude/settings.json` already registers the gates, or they
-run twice. It refuses to replace a file it did not write. To remove the gates,
+run twice. Do not put the hooks in `/etc/codex/requirements.toml`: Codex Cloud
+refuses to launch from a machine that has one. It refuses to replace a file it did not write. To remove the gates,
 delete those two files. New sessions pick up the change.
 
 ## Task acceptance in Codex and T3
