@@ -58,7 +58,8 @@ It writes `/etc/codex/hooks.json`, `/etc/claude-code/managed-settings.json`
 and the hook bundle under `/usr/local/lib/agent-gates/<commit>`. Leave out
 `claude` where `~/.claude/settings.json` already registers the gates, or they
 run twice. Do not put the hooks in `/etc/codex/requirements.toml`: Codex Cloud
-refuses to launch from a machine that has one. It refuses to replace a file it did not write. To remove the gates,
+refuses to launch from a machine that has one. The script removes the
+one its first version wrote, unless it was edited since. It refuses to replace a file it did not write. To remove the gates,
 delete those two files. New sessions pick up the change.
 
 ## Task acceptance in Codex and T3

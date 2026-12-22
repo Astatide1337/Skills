@@ -540,6 +540,19 @@ class ManagedInstallTests(unittest.TestCase):
             self.assertEqual(self.install(directory, "codex").returncode, 1)
             self.assertEqual(target.read_text(), edited)
 
+    def test_the_first_versions_codex_file_is_removed_only_when_unedited(self):
+        for edited in (False, True):
+            with tempfile.TemporaryDirectory() as directory:
+                old = Path(directory) / "etc/codex/requirements.toml"
+                copy = Path(directory) / "usr/local/lib/agent-gates/written/etc/codex/requirements.toml"
+                for path in (old, copy):
+                    path.parent.mkdir(parents=True)
+                    path.write_text("[hooks]\n")
+                if edited:
+                    old.write_text("[hooks]\nallowed = true\n")
+                self.assertEqual(self.install(directory, "codex").returncode, 0)
+                self.assertEqual(old.exists(), edited)
+
     def test_a_changed_bundle_is_never_overwritten(self):
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(self.install(directory, "codex").returncode, 0)

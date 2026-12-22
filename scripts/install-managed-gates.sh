@@ -52,6 +52,11 @@ elif ! diff -rq -x __pycache__ "$stage/bundle" "$root$bundle" >/dev/null; then
   echo "Refusing to use $root$bundle: it differs from commit $rev" >&2
   exit 1
 fi
+old=etc/codex/requirements.toml # where the first version put the Codex gates
+if [[ -e $stage/etc/codex && -e $root/$old ]] && cmp -s "$root/$old" "$root$written/$old"; then
+  rm "$root/$old" "$root$written/$old"
+  echo "Removed $root/$old"
+fi
 (cd "$stage" && find etc -type f) | while read -r file; do
   install -D -m 644 "$stage/$file" "$root/$file"
   install -D -m 644 "$stage/$file" "$root$written/$file"
