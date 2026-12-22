@@ -11,45 +11,30 @@ shift
 bundle=/usr/local/lib/agent-gates/$rev
 gate="python3 $bundle/agent_gates.py"
 written=/usr/local/lib/agent-gates/written # copies that show whether /etc was edited since
-mark="Managed by Skills scripts/install-managed-gates.sh"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
 for host in "$@"; do
   case $host in
-    codex)
-      target=etc/codex/requirements.toml
-      mkdir -p "$stage/etc/codex"
-      {
-        echo "# $mark at $rev"
-        printf '[hooks]\nmanaged_dir = "%s"\n' "$bundle"
-        while read -r event matcher command timeout; do
-          printf '\n[[hooks.%s]]\n' "$event"
-          [[ $matcher == - ]] || printf 'matcher = "%s"\n' "$matcher"
-          printf '[[hooks.%s.hooks]]\ntype = "command"\ncommand = "%s %s"\ntimeout = %s\n' "$event" "$gate" "$command" "$timeout"
-        done <<'HOOKS'
-SessionStart - session-start 60
-PreToolUse ^(Bash|apply_patch)$ guard 30
-PostToolUse ^apply_patch$ format 45
-Stop - stop 600
-HOOKS
-      } >"$stage/$target"
-      ;;
-    claude)
-      target=etc/claude-code/managed-settings.json
-      mkdir -p "$stage/etc/claude-code"
-      git -c safe.directory="$repo" -C "$repo" show "$rev:global-instructions/hooks/claude-settings.example.json" |
-        python3 -c '
-import json, sys
-settings = json.load(sys.stdin)
-for groups in settings["hooks"].values():
-    for group in groups:
-        for hook in group["hooks"]:
-            hook["command"] = sys.argv[1] + " " + hook["command"].split()[-1]
-print(json.dumps({"//": sys.argv[2], **settings}, indent=2))' "$gate" "$mark at $rev" >"$stage/$target"
-      ;;
+    # Not requirements.toml: Codex Cloud refuses to launch from a machine that has one.
+    codex) target=etc/codex/hooks.json ;;
+    claude) target=etc/claude-code/managed-settings.json ;;
     *) echo "Unknown host: $host" >&2; exit 2 ;;
   esac
+  mkdir -p "$stage/$(dirname "$target")"
+  git -c safe.directory="$repo" -C "$repo" show "$rev:global-instructions/hooks/claude-settings.example.json" |
+    python3 -c '
+import json, sys
+gate, host = sys.argv[1:]
+hooks = json.load(sys.stdin)["hooks"]
+for groups in hooks.values():
+    for group in groups:
+        for hook in group["hooks"]:
+            hook["command"] = gate + " " + hook["command"].split()[-1]
+if host == "codex":
+    hooks["PreToolUse"][0]["matcher"] = "^(Bash|apply_patch)$"
+    hooks["PostToolUse"][0]["matcher"] = "^apply_patch$"
+print(json.dumps({"hooks": hooks}, indent=2))' "$gate" "$host" >"$stage/$target"
   if [[ -e $root/$target ]] && ! cmp -s "$root/$target" "$root$written/$target"; then
     echo "Refusing to replace $root/$target: it is not as this script left it" >&2
     exit 1
@@ -66,6 +51,11 @@ if [[ ! -e $root$bundle ]]; then
 elif ! diff -rq -x __pycache__ "$stage/bundle" "$root$bundle" >/dev/null; then
   echo "Refusing to use $root$bundle: it differs from commit $rev" >&2
   exit 1
+fi
+old=etc/codex/requirements.toml # where the first version put the Codex gates
+if [[ -e $stage/etc/codex && -e $root/$old ]] && cmp -s "$root/$old" "$root$written/$old"; then
+  rm "$root/$old" "$root$written/$old"
+  echo "Removed $root/$old"
 fi
 (cd "$stage" && find etc -type f) | while read -r file; do
   install -D -m 644 "$stage/$file" "$root/$file"

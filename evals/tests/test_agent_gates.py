@@ -10,7 +10,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import tomllib
 import unittest
 from io import StringIO
 from pathlib import Path
@@ -511,9 +510,10 @@ class ManagedInstallTests(unittest.TestCase):
             for _ in range(2):  # a second run replaces its own files
                 result = self.install(root, "codex", "claude")
                 self.assertEqual(result.returncode, 0, result.stderr)
-            codex = tomllib.loads((root / "etc/codex/requirements.toml").read_text())["hooks"]
+            codex = json.loads((root / "etc/codex/hooks.json").read_text())["hooks"]
             claude = json.loads((root / "etc/claude-code/managed-settings.json").read_text())["hooks"]
-            bundle = root / codex.pop("managed_dir").lstrip("/")
+            # Codex Cloud refuses to launch from a machine with execution requirements.
+            self.assertFalse((root / "etc/codex/requirements.toml").exists())
 
             def commands(hooks):
                 return {event: groups[0]["hooks"][0]["command"] for event, groups in hooks.items()}
@@ -521,22 +521,37 @@ class ManagedInstallTests(unittest.TestCase):
             self.assertEqual(commands(codex), commands(claude))
             self.assertEqual(set(codex), {"SessionStart", "PreToolUse", "PostToolUse", "Stop"})
             script = commands(codex)["Stop"].split()[1]
-            self.assertEqual(root / script.lstrip("/"), bundle / "agent_gates.py")
+            bundle = (root / script.lstrip("/")).parent
+            self.assertTrue((bundle / "agent_gates.py").is_file())
             self.assertTrue((bundle / "test_integrity.py").is_file())
+            self.assertEqual(codex["PreToolUse"][0]["matcher"], "^(Bash|apply_patch)$")
 
     def test_configuration_from_someone_else_is_never_replaced(self):
         with tempfile.TemporaryDirectory() as directory:
-            target = Path(directory) / "etc/codex/requirements.toml"
+            target = Path(directory) / "etc/codex/hooks.json"
             target.parent.mkdir(parents=True)
-            target.write_text("allowed = true\n")
+            target.write_text("{}\n")
             self.assertEqual(self.install(directory, "codex").returncode, 1)
-            self.assertEqual(target.read_text(), "allowed = true\n")
+            self.assertEqual(target.read_text(), "{}\n")
             target.unlink()
             self.assertEqual(self.install(directory, "codex").returncode, 0)
-            edited = target.read_text() + "allow_login_shell = false\n"
+            edited = target.read_text() + "\n"
             target.write_text(edited)
             self.assertEqual(self.install(directory, "codex").returncode, 1)
             self.assertEqual(target.read_text(), edited)
+
+    def test_the_first_versions_codex_file_is_removed_only_when_unedited(self):
+        for edited in (False, True):
+            with tempfile.TemporaryDirectory() as directory:
+                old = Path(directory) / "etc/codex/requirements.toml"
+                copy = Path(directory) / "usr/local/lib/agent-gates/written/etc/codex/requirements.toml"
+                for path in (old, copy):
+                    path.parent.mkdir(parents=True)
+                    path.write_text("[hooks]\n")
+                if edited:
+                    old.write_text("[hooks]\nallowed = true\n")
+                self.assertEqual(self.install(directory, "codex").returncode, 0)
+                self.assertEqual(old.exists(), edited)
 
     def test_a_changed_bundle_is_never_overwritten(self):
         with tempfile.TemporaryDirectory() as directory:
