@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from io import StringIO
 from pathlib import Path
@@ -492,6 +493,44 @@ class VerifyCommandTests(unittest.TestCase):
                 json.dumps({"scripts": {"test": "vitest"}})
             )
             self.assertIsNone(agent_gates.verify_command(root))
+
+
+class ManagedInstallTests(unittest.TestCase):
+    def install(self, root, *hosts):
+        return subprocess.run(
+            [str(ROOT / "scripts/install-managed-gates.sh"), "HEAD", *hosts],
+            env={**os.environ, "GATES_ROOT": str(root)},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_both_hosts_register_the_same_gates_from_the_bundle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for _ in range(2):  # a second run replaces its own files
+                result = self.install(root, "codex", "claude")
+                self.assertEqual(result.returncode, 0, result.stderr)
+            codex = tomllib.loads((root / "etc/codex/requirements.toml").read_text())["hooks"]
+            claude = json.loads((root / "etc/claude-code/managed-settings.json").read_text())["hooks"]
+            bundle = root / codex.pop("managed_dir").lstrip("/")
+
+            def commands(hooks):
+                return {event: groups[0]["hooks"][0]["command"] for event, groups in hooks.items()}
+
+            self.assertEqual(commands(codex), commands(claude))
+            self.assertEqual(set(codex), {"SessionStart", "PreToolUse", "PostToolUse", "Stop"})
+            script = commands(codex)["Stop"].split()[1]
+            self.assertEqual(root / script.lstrip("/"), bundle / "agent_gates.py")
+            self.assertTrue((bundle / "test_integrity.py").is_file())
+
+    def test_configuration_from_someone_else_is_never_replaced(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "etc/codex/requirements.toml"
+            target.parent.mkdir(parents=True)
+            target.write_text("allowed = true\n")
+            self.assertEqual(self.install(directory, "codex").returncode, 1)
+            self.assertEqual(target.read_text(), "allowed = true\n")
 
 
 class StopHookTests(unittest.TestCase):
@@ -1027,6 +1066,27 @@ class StopHookTests(unittest.TestCase):
                     "guard", repo, tool_name=tool, tool_input={"file_path": settings}
                 )
                 self.assertEqual(result.returncode, 2, result.stderr)
+
+    def test_codex_patches_are_guarded_formatted_and_verified(self):
+        repo = self.verifying_repo(1)
+        other = self.verifying_repo(1, name="other")
+        self.hook("session-start", repo)
+        protected = f"*** Begin Patch\n*** Update File: ok.py\n*** Move to: {self.root}/state/s1.json\n*** End Patch"
+        plain = f"*** Begin Patch\n*** Add File: {other.path}/app.py\n+x = 1\n*** End Patch"
+        for patch_text, code in ((protected, 2), (plain, 0)):
+            result = self.hook(
+                "guard", repo, tool_name="apply_patch", tool_input={"command": patch_text}
+            )
+            self.assertEqual(result.returncode, code, result.stderr)
+        other.write({"app.py": "x=1\n", "pyproject.toml": "[tool.ruff]\n"})
+        formatter = self.root / "bin" / "ruff"
+        formatter.parent.mkdir()
+        formatter.write_text('#!/bin/sh\necho "x = 1" > "$2"\n')
+        formatter.chmod(0o755)
+        self.env["PATH"] = f"{formatter.parent}:{os.environ['PATH']}"
+        self.hook("format", repo, tool_name="apply_patch", tool_input={"command": plain})
+        self.assertEqual((other.path / "app.py").read_text(), "x = 1\n")
+        self.assertEqual(self.hook("stop", repo).returncode, 2)
 
     def test_format_hook_skips_unconfigured_projects_and_committed_binaries(self):
         repo = self.verifying_repo(

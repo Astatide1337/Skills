@@ -96,6 +96,9 @@ HOOKS_PATH_READ = re.compile(
     r"\s+(?:--get(?:-all)?|get)\s+[\"']?core\.hookspath[\"']?\s*",
     re.IGNORECASE,
 )
+PATCH_FILES = re.compile(
+    r"^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$", re.MULTILINE
+)
 # One shell segment: text between command separators.
 SEGMENTS = re.compile(r"[^|;&\n]+")
 COMMIT_WRITERS = re.compile(
@@ -595,6 +598,17 @@ def literal_cat_read(command: str) -> bool:
     )
 
 
+def edited_files(payload: dict) -> list[Path]:
+    """Files an edit tool names: Claude's file_path, or the headers of a Codex patch."""
+    tool_input = payload.get("tool_input") or {}
+    raw = tool_input.get("file_path") or tool_input.get("notebook_path")
+    names = [raw] if raw else []
+    if payload.get("tool_name") == "apply_patch":
+        names = PATCH_FILES.findall(str(tool_input.get("command", "")))
+    cwd = Path(payload.get("cwd") or os.getcwd())
+    return [cwd / name.strip() for name in names]  # an absolute name replaces cwd
+
+
 def handle_guard(payload: dict) -> int:
     session = session_id(payload)
     state = load_state(session)
@@ -602,9 +616,9 @@ def handle_guard(payload: dict) -> int:
     tool_input = payload.get("tool_input") or {}
     cwd = Path(payload.get("cwd") or os.getcwd())
     reason = None
+    targets = [cwd]
     if tool == "Bash":
         command = str(tool_input.get("command", ""))
-        target = cwd
         reason = bypass_reason(command)
         if (
             reason is None
@@ -620,13 +634,13 @@ def handle_guard(payload: dict) -> int:
                 "only literal cat reads are recognized here"
             )
     else:
-        raw = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
-        target = Path(raw) if Path(raw).is_absolute() else cwd / raw
-        if tool != "Read" and raw and protected(target):
+        files = edited_files(payload)
+        targets = files or targets
+        if tool != "Read" and any(protected(file) for file in files):
             reason = (
                 "agent gate state and Claude Code hook settings are not agent-editable"
             )
-    if record_start(state, repo_root(target)):
+    if any([record_start(state, repo_root(target)) for target in targets]):
         save_state(session, state)
     if reason:
         print(
@@ -689,12 +703,10 @@ def formatter(root: Path, file: Path) -> list[str] | None:
 
 
 def handle_format(payload: dict) -> int:
-    raw = (payload.get("tool_input") or {}).get("file_path")
-    if not raw:
-        return 0
-    file = Path(raw)
-    if not file.is_absolute():
-        file = Path(payload.get("cwd") or os.getcwd()) / file
+    return max([format_file(file) for file in edited_files(payload)], default=0)
+
+
+def format_file(file: Path) -> int:
     root = repo_root(file)
     if root is None or not file.is_file() or "node_modules" in file.parts:
         return 0
