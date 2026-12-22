@@ -604,9 +604,10 @@ def edited_files(payload: dict) -> list[Path]:
     raw = tool_input.get("file_path") or tool_input.get("notebook_path")
     names = [raw] if raw else []
     if payload.get("tool_name") == "apply_patch":
-        names = PATCH_FILES.findall(str(tool_input.get("command", "")))
+        found = PATCH_FILES.findall(str(tool_input.get("command", "")))
+        names = [name.strip() for name in found]
     cwd = Path(payload.get("cwd") or os.getcwd())
-    return [cwd / name.strip() for name in names]  # an absolute name replaces cwd
+    return [cwd / name for name in names]  # an absolute name replaces cwd
 
 
 def handle_guard(payload: dict) -> int:
@@ -806,11 +807,14 @@ def check_resources(state: dict, blocks: list[str], notices: list[str]) -> None:
         for kind, item in leftovers
     ]
     keys = [f"resource#{kind}#{item}" for kind, item in leftovers]
-    if all(key in state["acknowledged"] for key in keys):
+    # Another program can create resources faster than this turn removes them.
+    tries = state["failed"].get("resources", 0)
+    if tries >= MAX_FAILED_STOPS or all(key in state["acknowledged"] for key in keys):
         notices.append(
             f"{len(leftovers)} resource(s) created this session remain:\n" + "\n".join(lines)
         )
         return
+    state["failed"]["resources"] = tries + 1
     # Acknowledge per item: removing some never re-blocks on the rest, and a
     # resource another program creates blocks at most once.
     state["acknowledged"].extend(key for key in keys if key not in state["acknowledged"])

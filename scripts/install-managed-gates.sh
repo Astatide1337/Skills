@@ -10,6 +10,7 @@ rev=$(git -c safe.directory="$repo" -C "$repo" rev-parse --verify "$1^{commit}")
 shift
 bundle=/usr/local/lib/agent-gates/$rev
 gate="python3 $bundle/agent_gates.py"
+written=/usr/local/lib/agent-gates/written # copies that show whether /etc was edited since
 mark="Managed by Skills scripts/install-managed-gates.sh"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -49,17 +50,25 @@ print(json.dumps({"//": sys.argv[2], **settings}, indent=2))' "$gate" "$mark at 
       ;;
     *) echo "Unknown host: $host" >&2; exit 2 ;;
   esac
-  if [[ -e $root/$target ]] && ! grep -qF "$mark" "$root/$target"; then
-    echo "Refusing to replace $root/$target: this script did not write it" >&2
+  if [[ -e $root/$target ]] && ! cmp -s "$root/$target" "$root$written/$target"; then
+    echo "Refusing to replace $root/$target: it is not as this script left it" >&2
     exit 1
   fi
 done
 
-install -d -m 755 "$root$bundle"
+mkdir "$stage/bundle"
 git -c safe.directory="$repo" -C "$repo" archive "$rev" global-instructions/hooks |
-  tar -x --no-same-owner -C "$root$bundle" --strip-components=2
-chmod -R u=rwX,go=rX "$root$bundle"
+  tar -x --no-same-owner -C "$stage/bundle" --strip-components=2
+chmod -R u=rwX,go=rX "$stage/bundle"
+if [[ ! -e $root$bundle ]]; then
+  install -d -m 755 "$(dirname "$root$bundle")"
+  cp -r --preserve=mode "$stage/bundle" "$root$bundle"
+elif ! diff -rq -x __pycache__ "$stage/bundle" "$root$bundle" >/dev/null; then
+  echo "Refusing to use $root$bundle: it differs from commit $rev" >&2
+  exit 1
+fi
 (cd "$stage" && find etc -type f) | while read -r file; do
   install -D -m 644 "$stage/$file" "$root/$file"
+  install -D -m 644 "$stage/$file" "$root$written/$file"
   echo "Installed $root/$file"
 done

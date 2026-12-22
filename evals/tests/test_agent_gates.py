@@ -531,6 +531,20 @@ class ManagedInstallTests(unittest.TestCase):
             target.write_text("allowed = true\n")
             self.assertEqual(self.install(directory, "codex").returncode, 1)
             self.assertEqual(target.read_text(), "allowed = true\n")
+            target.unlink()
+            self.assertEqual(self.install(directory, "codex").returncode, 0)
+            edited = target.read_text() + "allow_login_shell = false\n"
+            target.write_text(edited)
+            self.assertEqual(self.install(directory, "codex").returncode, 1)
+            self.assertEqual(target.read_text(), edited)
+
+    def test_a_changed_bundle_is_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(self.install(directory, "codex").returncode, 0)
+            gate = next(Path(directory).glob("usr/local/lib/agent-gates/*/agent_gates.py"))
+            gate.write_text("# local\n")
+            self.assertEqual(self.install(directory, "codex").returncode, 1)
+            self.assertEqual(gate.read_text(), "# local\n")
 
 
 class StopHookTests(unittest.TestCase):
@@ -1272,6 +1286,15 @@ class LeftoverResourceTests(unittest.TestCase):
         self.assertEqual(again.returncode, 2)
         self.assertIn("ffffffffffff", again.stderr)
         self.assertEqual(self.hook("stop", active=True).returncode, 0)
+
+    def test_resources_that_keep_appearing_stop_blocking_after_three_tries(self):
+        self.present(container=[])
+        self.hook("session-start")
+        codes = []
+        for index, item in enumerate("abcd"):
+            self.present(container=[item * 64])
+            codes.append(self.hook("stop", active=index > 0).returncode)
+        self.assertEqual(codes, [2, 2, 2, 0])
 
     def test_hung_tool_is_skipped_and_repository_snapshot_survives(self):
         repo = Repo(self.root, {"README.md": "x"}, name="hung")
