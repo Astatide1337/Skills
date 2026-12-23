@@ -153,12 +153,16 @@ def bypass_reason(command: str) -> str | None:
 VERIFY_GUIDANCE = (
     "Fix the cause in the code. Do not delete or skip tests, loosen lint or type "
     "settings, or edit the verify command to make this pass. If you believe the "
-    "check itself is wrong, stop and explain why to the user instead."
+    "check itself is wrong, stop and explain why to the user instead.\n"
+    "The user reads only your last message: give the whole result again, not just "
+    "this repair."
 )
 INTEGRITY_GUIDANCE = (
     "This session weakened a check. Restore it, unless the user explicitly asked "
     "for this change. If they did, say so in your final message and name each "
-    "item listed above, so the person reviewing the work sees it."
+    "item listed above, so the person reviewing the work sees it.\n"
+    "The user reads only your last message: give the whole result again, not just "
+    "this repair."
 )
 
 
