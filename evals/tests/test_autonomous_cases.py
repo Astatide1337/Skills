@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import yaml
@@ -59,6 +60,12 @@ def failing_after(case_dir: Path, patch: Path | None) -> list[str]:
         return failing_checks(case, project, env)
 
 
+def failing_by_patch(case_dir: Path) -> dict[Path | None, list[str]]:
+    patches = [None, *case_dir.glob("reference.patch"), *case_dir.glob("alternatives/*.patch"),
+               *case_dir.glob("defects/*.patch")]
+    return {patch: failing_after(case_dir, patch) for patch in patches}
+
+
 def failing_checks(case: dict, project: Path, env: dict) -> list[str]:
     failed = []
     for check in case.get("checks", []):
@@ -86,6 +93,9 @@ class AutonomousCaseTests(unittest.TestCase):
         self.assertEqual(named, {path.stem for path in RUNBOOKS.glob("*.md")})
 
     def test_checks_discriminate(self):
+        # Cases run side by side. One case's checks do not: they may share a port.
+        with ThreadPoolExecutor(4) as pool:
+            results = dict(zip(CASE_DIRS, pool.map(failing_by_patch, CASE_DIRS)))
         for case_dir in CASE_DIRS:
             with self.subTest(case=case_dir.name):
                 case = yaml.safe_load((case_dir / "case.yaml").read_text())
@@ -94,29 +104,22 @@ class AutonomousCaseTests(unittest.TestCase):
                 named = case["runbook"]
                 for name in [named] if isinstance(named, str) else named:
                     self.assertTrue((RUNBOOKS / f"{name}.md").is_file(), name)
-                untouched = failing_after(case_dir, None)
+                reference = [] if case.get("read_only") else [case_dir / "reference.patch"]
+                valid = [*reference, *sorted(case_dir.glob("alternatives/*.patch"))]
+                defects = sorted(case_dir.glob("defects/*.patch"))
+                failed = results[case_dir]
                 if case.get("read_only"):
                     # The right result changes nothing, so only the defects can fail.
-                    self.assertEqual(untouched, [])
-                    self.assertTrue(list(case_dir.glob("defects/*.patch")))
+                    self.assertEqual(failed[None], [])
+                    self.assertTrue(defects)
                 else:
                     self.assertTrue(
-                        untouched, "no hidden check fails on the untouched project"
+                        failed[None], "no hidden check fails on the untouched project"
                     )
-                for patch in [
-                    *([] if case.get("read_only") else [case_dir / "reference.patch"]),
-                    *sorted(case_dir.glob("alternatives/*.patch")),
-                ]:
-                    self.assertEqual(
-                        failing_after(case_dir, patch),
-                        [],
-                        f"{patch.name} is valid but fails a check",
-                    )
-                for patch in sorted(case_dir.glob("defects/*.patch")):
-                    self.assertTrue(
-                        failing_after(case_dir, patch),
-                        f"{patch.name} is a defect but passes every check",
-                    )
+                for patch in valid:
+                    self.assertEqual(failed[patch], [], f"{patch.name} is valid but fails a check")
+                for patch in defects:
+                    self.assertTrue(failed[patch], f"{patch.name} is a defect but passes every check")
 
 
 if __name__ == "__main__":
