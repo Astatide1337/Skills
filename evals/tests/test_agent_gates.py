@@ -1232,7 +1232,9 @@ class RunbookGateTests(unittest.TestCase):
     def test_session_start_shows_every_runbook_with_a_path_that_opens(self):
         shown = self.hook("session-start").stdout
         self.assertNotIn("description:", shown)
-        paths = [Path(path) for path in re.findall(r"`(/[^`]+\.md)`", shown)]
+        paths = [Path(path) for path in re.findall(r"`(/[^`]+\.(?:md|py))`", shown)]
+        self.assertIn(self.skill / "scripts/break_rules.py", paths)
+        self.assertNotIn("](", shown)
         self.assertEqual(
             {path.name for path in paths if path.parent.name == "runbooks"},
             {path.name for path in (self.skill / "runbooks").iterdir()},

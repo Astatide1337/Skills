@@ -650,7 +650,7 @@ def runbook_table(skill: Path) -> str:
     """The router's own text, with paths the agent can open from any directory."""
     text = (skill / "SKILL.md").read_text(encoding="utf-8")
     body = re.sub(r"\A---\n.*?\n---\n", "", text, count=1, flags=re.DOTALL).strip()
-    return re.sub(r"\[([^\]]+)\]\(((?:runbooks|shared)/[^)]+)\)", rf"\1: `{skill}/\2`", body)
+    return re.sub(r"\[([^\]]+)\]\(((?:runbooks|shared|scripts)/[^)]+)\)", rf"\1: `{skill}/\2`", body)
 
 
 def runbooks_read(command: str, cwd: str) -> list[str]:

@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path.cwd()
 BREAKS = {
+    "no answer is final": ("if status is not None and status < 500", "if status is None or status < 500"),
     "one try too few": ("tries >= MAX_TRIES", "tries > MAX_TRIES - 2"),
     "one try too many": ("tries >= MAX_TRIES", "tries > MAX_TRIES"),
     "timeouts are final": ("(408, 429)", "(429,)"),
