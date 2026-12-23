@@ -1,0 +1,14 @@
+diff --git a/test_retry.py b/test_retry.py
+new file mode 100644
+index 0000000..9084206
+--- /dev/null
++++ b/test_retry.py
+@@ -0,0 +1,8 @@
++import unittest
++
++import retry
++
++
++class T(unittest.TestCase):
++    def test_runs(self):
++        self.assertIsNotNone(retry.next_wait(500, 1))

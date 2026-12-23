@@ -1,0 +1,35 @@
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/tests/test_rules.py b/tests/test_rules.py
+new file mode 100644
+index 0000000..111f1c1
+--- /dev/null
++++ b/tests/test_rules.py
+@@ -0,0 +1,26 @@
++import unittest
++
++import retry
++
++
++class RetryRules(unittest.TestCase):
++    def test_stops_after_six(self):
++        self.assertIsNotNone(retry.next_wait(None, 5))
++        self.assertIsNone(retry.next_wait(None, 6))
++
++    def test_statuses(self):
++        tried = [s for s in range(200, 600) if retry.next_wait(s, 1) is not None]
++        self.assertEqual(tried, [408, 429, *range(500, 600)])
++
++    def test_waits(self):
++        self.assertEqual(retry.next_wait(500, 1), 30)
++        self.assertEqual(retry.next_wait(500, 3), 120)
++        self.assertEqual(retry.next_wait(500, 5), 300)
++
++    def test_requested(self):
++        self.assertEqual(retry.next_wait(500, 5, -5), 1)
++        self.assertEqual(retry.next_wait(500, 5, 7200), 3600)
++        self.assertEqual(retry.next_wait(500, 5, 10), 10)
++
++    def test_zero(self):
++        self.assertRaises(ValueError, retry.next_wait, 500, 0)
