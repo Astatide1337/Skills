@@ -6,6 +6,10 @@ name: test-integrity
 #   tests-ok:<full-head-sha>   approve removed tests or new skip markers
 #   gates-ok:<full-head-sha>   approve changed check configuration
 #
+# Removed tests also pass without a label when an approver's own pull request says why
+# in its description, one line per file: `Removed test: path/to/test_file.py: <why>`,
+# with at least three words for why.
+#
 # An approval label must be named tests-ok:<full-head-sha> or
 # gates-ok:<full-head-sha>, and applied by a human (one of `approvers`
 # when set). A new head needs new labels; timestamps cannot bind an approval
@@ -14,7 +18,7 @@ name: test-integrity
 # Make this a required status check; otherwise a PR can delete the job.
 #
 # Caller example (in the application repository):
-#   on: { pull_request: { types: [opened, synchronize, reopened, labeled, unlabeled] } }
+#   on: { pull_request: { types: [opened, synchronize, reopened, edited, labeled, unlabeled] } }
 #   permissions: { contents: read, pull-requests: read }
 #   jobs:
 #     integrity:
@@ -69,7 +73,8 @@ jobs:
           APPROVERS: ${{ inputs.approvers }}
         run: |
           events="$RUNNER_TEMP/approval-events.json"
-          python3 .agent-gates-skills/global-instructions/hooks/fetch_approval_events.py "$events"
+          description="$RUNNER_TEMP/pr-description.md"
+          python3 .agent-gates-skills/global-instructions/hooks/fetch_approval_events.py "$events" "$description"
           base=$(git merge-base "$BASE_SHA" HEAD)
           changed=$(git diff --numstat "$base" HEAD | awk '{added += $1; removed += $2} END {print added + removed}')
           {
@@ -81,5 +86,5 @@ jobs:
           python3 .agent-gates-skills/global-instructions/hooks/test_integrity.py \
             --base "$base" --head HEAD \
             --approval-events "$events" --approval-head "$HEAD_SHA" \
-            --approvers "$APPROVERS" | tee -a "$GITHUB_STEP_SUMMARY"
+            --approvers "$APPROVERS" --description "$description" | tee -a "$GITHUB_STEP_SUMMARY"
           exit "${PIPESTATUS[0]}"

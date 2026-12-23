@@ -419,9 +419,76 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(run(repo.base), 1, "approval for old head")
             self.assertEqual(run(head, "Bot"), 1, "bot approval")
 
+    def test_an_explained_removal_passes_and_nothing_else_does(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repo = Repo(root, {"tests/test_a.py": PY_TESTS, "tests/test_b.py": PY_TESTS,
+                               "ruff.toml": "line-length = 90\n"})
+            repo.write({"tests/test_a.py": ONE_PY_TEST})
+            text = root / "description.md"
+
+            def passes(description):
+                text.write_text(description)
+                result = subprocess.run(
+                    [sys.executable, str(INTEGRITY), "--repo", str(repo.path), "--base", repo.base,
+                     "--head", "WORKTREE", "--description", str(text)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertIn(result.returncode, (0, 1), result.stderr)
+                return result.returncode == 0
+
+            line = "Removed test: `tests/test_a.py`: it only covered the deleted importer\n"
+            self.assertTrue(passes(f"## Changes\n- {line}"))
+            for description in ("", "Removed test: tests/test_a.py: useless", f"<!-- {line} -->",
+                                f"<!-- {line}", line.replace("test_a", "test_b")):
+                with self.subTest(description=description):
+                    self.assertFalse(passes(description))
+            repo.write({"tests/test_b.py": ONE_PY_TEST})
+            self.assertFalse(passes(line), "the second file is not explained")
+            self.assertTrue(passes(line + line.replace("test_a", "test_b")))
+            repo.write({"tests/test_b.py": "import pytest\n\n\n@pytest.mark.skip\n" + ONE_PY_TEST})
+            self.assertFalse(passes(line + line.replace("test_a", "test_b")), "a skipped test")
+            repo.write({"tests/test_b.py": PY_TESTS, "ruff.toml": "line-length = 200\n"})
+            self.assertFalse(passes(line), "a changed setting")
+
+    def test_an_explained_removal_cannot_hide_a_new_skip(self):
+        skip = "import pytest\n\n\n@pytest.mark.skip\n"
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Repo(Path(directory), {"tests/test_a.py": PY_TESTS + skip + ONE_PY_TEST,
+                                          "tests/test_b.py": ONE_PY_TEST})
+            repo.write({"tests/test_a.py": PY_TESTS, "tests/test_b.py": skip + ONE_PY_TEST})
+            report = test_integrity.compare(
+                repo.path, repo.base, test_integrity.snapshot_tree(repo.path)
+            )
+        report.explained = {"tests/test_a.py": "covered the deleted importer"}
+        self.assertEqual(report.markers_added, [], "the totals cancel out")
+        self.assertEqual(report.failures(set()), ["markers"])
+        self.assertIn("tests/test_b.py", test_integrity.render(report, ["markers"]))
+        self.assertEqual(report.failures({"tests"}), [])
+
+    def test_explanations_accept_ordinary_paths(self):
+        for path in ("my tests/test_a.py", "src/a b.test.ts", "tests/caf\xe9_test.py"):
+            for line in (f"Removed test: {path}: the code is gone\r\n",
+                         f"* removed test: `{path}`: the code is gone"):
+                with self.subTest(line=line):
+                    self.assertEqual(
+                        test_integrity.explanations(line), {path: "the code is gone"}
+                    )
+
+    def test_only_an_approver_can_explain_a_removal(self):
+        sys.path.insert(0, str(HOOKS))
+        import fetch_approval_events as fetch
+
+        pull = {"user": {"login": "soham"}, "body": "text"}
+        self.assertEqual(fetch.description(pull, "other, soham"), "text")
+        self.assertEqual(fetch.description({**pull, "body": None}, "soham"), "")
+        for approvers in ("", "other"):
+            self.assertEqual(fetch.description(pull, approvers), "")
+
     def test_reusable_workflow_wires_approvals_and_the_pinned_checker(self):
         text = (ROOT / ".github/workflows/test-integrity.yml").read_text()
         for needle in (
+            "--description \"$description\"",
             "--approval-events",
             "--approval-head",
             "--approvers",
@@ -448,7 +515,7 @@ class ApprovalFetchTests(unittest.TestCase):
             return StringIO(json.dumps(pages.pop(0)))
 
         with patch.object(fetch, "urlopen", side_effect=opened):
-            events = fetch.fetch_events("owner/repo", "1", "a" * 40, "test-token")
+            events, _ = fetch.fetch_events("owner/repo", "1", "a" * 40, "test-token")
         self.assertEqual([event["id"] for event in events], [1, 2])
         self.assertIn("page=2", calls[-1][0])
         self.assertTrue(all(timeout == 30 for _, timeout in calls))
@@ -469,7 +536,7 @@ class ApprovalFetchTests(unittest.TestCase):
         ):
             fetch.fetch_events("owner/repo", "1", "a" * 40, "test-token")
         text = (ROOT / ".github/workflows/test-integrity.yml").read_text()
-        self.assertIn('fetch_approval_events.py "$events"', text)
+        self.assertIn('fetch_approval_events.py "$events" "$description"', text)
         self.assertNotIn("gh api", text)
         self.assertNotIn("jq ", text)
 
