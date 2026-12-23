@@ -85,7 +85,7 @@ PROBE = r"""(() => {
   const drawn = all.some(e => e.shadowRoot || e.matches('img,svg,canvas,video,iframe,input,button'))
   if (!document.body.innerText.trim() && !drawn) out.push('page is blank')
   // Some apps scroll a box inside the window. A taller window shows all of it.
-  const hidden = Math.max(0, ...all.filter(e => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientHeight > innerHeight / 2)
+  const hidden = document.documentElement.scrollHeight > innerHeight + 50 ? 0 : Math.max(0, ...all.filter(e => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientHeight > innerHeight / 2)
     .map(e => e.scrollHeight - e.clientHeight))
   return {problems: out, hidden, width: W, title: document.title, url: location.href,
           height: Math.max(document.documentElement.scrollHeight, innerHeight)}
@@ -300,6 +300,9 @@ def look_at_page(browser: Browser, url: str, out: Path, stem: str, wait: float) 
         images, top = [], 0
         while top < page["height"] and len(images) < SLICES:
             tall = min(SLICE, page["height"] - top)
+            # Go there first: pinned and scroll-driven parts are empty when seen from the top.
+            browser.call("Runtime.evaluate", tab, expression=f"scrollTo({{top: {top}, behavior: 'instant'}})")
+            time.sleep(0.4 if top else 0)
             shot = browser.call("Page.captureScreenshot", tab, format="png", captureBeyondViewport=True,
                                 clip={"x": 0, "y": top, "width": page["width"], "height": tall, "scale": 1})
             images.append(out / f"{stem}-{name}-{len(images) + 1}.png")
