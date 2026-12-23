@@ -67,6 +67,13 @@ PROBE = r"""(() => {
           height: Math.max(document.documentElement.scrollHeight, innerHeight)}
 })()"""
 
+# Visitors scroll, and some content loads or appears only then.
+SCROLL = r"""(async () => {
+  for (let y = 0, n = 0; y < document.documentElement.scrollHeight && n < 40; y += innerHeight * 0.7, n++) {
+    scrollTo({top: y, behavior: 'instant'}); await new Promise(done => setTimeout(done, 120)) }
+  scrollTo({top: 0, behavior: 'instant'}); await new Promise(done => setTimeout(done, 600))
+})()"""
+
 
 class CannotLook(Exception):
     pass
@@ -238,7 +245,9 @@ def look_at_page(browser: Browser, url: str, out: Path, stem: str, wait: float) 
         failed = browser.call("Page.navigate", tab, url=url).get("errorText")
         if failed:
             raise CannotLook(f"{url}: {failed}")
-        found = problems_in(settle(browser, wait), wait)
+        events = settle(browser, wait)
+        browser.call("Runtime.evaluate", tab, expression=SCROLL, awaitPromise=True)
+        found = problems_in(events + browser.events, wait)
         reply = browser.call("Runtime.evaluate", tab, expression=PROBE, returnByValue=True)
         if "exceptionDetails" in reply:
             raise CannotLook(f"could not inspect {url}: {reply['exceptionDetails'].get('text')}")
