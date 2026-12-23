@@ -19,7 +19,7 @@
 7. When the owner gives feedback, change that and leave alone what they already liked.
 
 ## Check
-You looked at the final file yourself, beside the reference. Nothing overlaps, is cropped, stutters or falls back to a default style.
+You looked at the final file yourself, beside the reference. If nothing here can show it, install something that can, such as a headless browser. Nothing overlaps, is cropped, stutters or falls back to a default style.
 
 ## Ask first
 Nothing by default. If two directions are both plausible, render both small and show them.
