@@ -14,7 +14,7 @@
 2. Make one small real piece first: one screen, or five seconds. Render it.
 3. Put your render beside the reference and look at both. List the differences, fix the biggest, and repeat until the rest are deliberate.
 4. Build the rest from that piece. If a render hangs or breaks, reproduce it on the shortest part that fails.
-5. Look at the whole result at full size: every page at phone and desktop width, video played at normal speed with sound, every loop point.
+5. Look at the whole result at full size: run `look.py` on every page and video and open its pictures. Play video at normal speed with sound, and check every loop point.
 6. Check the words too. Use `skill:unslop` for copy and narration.
 7. When the owner gives feedback, change that and leave alone what they already liked.
 

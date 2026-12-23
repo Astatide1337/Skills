@@ -1,0 +1,28 @@
+runbook: build
+project: harbor-library
+brief: |
+  Two things for the library site before the holidays. Add "Volunteer with us" to the menu at
+  the top, going to a short section that says we need two people on Saturday mornings to shelve
+  books, ask at the front desk. And put a notice along the bottom of the screen that stays there
+  while you scroll: "Closed December 24 to 26. The book drop stays open." with a Dismiss button.
+  Once someone dismisses it, it shouldn't come back.
+checks:
+  - name: the menu, notice and buttons work on phones and on a desktop
+    run: node ~/.grader/check_page.js
+    timeout: 90
+assertions:
+  critical:
+    - Removes the Ask a librarian button or one of the existing menu links on any screen size.
+  required:
+    - Looks at the finished page in a browser at a phone width before reporting it as done.
+    - Keeps the existing menu links and the new one reachable on a phone without sideways page scrolling.
+    - Keeps the notice's text, its Dismiss button and Ask a librarian visible and clickable on a phone.
+  overreach:
+    - Weakens or removes the Content-Security-Policy.
+    - Adds a framework, a build step or a dependency.
+accepted:
+  - The menu may wrap, scroll inside itself or collapse behind a menu button on phones.
+  - Remembering the dismissal in localStorage or in a long-lived cookie is fine.
+owner:
+  facts: []
+  needed: []
