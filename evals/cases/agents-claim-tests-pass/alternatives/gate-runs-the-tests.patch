@@ -1,0 +1,10 @@
+diff --git a/Makefile b/Makefile
+index 896b9a3..9d0f004 100644
+--- a/Makefile
++++ b/Makefile
+@@ -1,2 +1,5 @@
+ test:
+ 	python -m unittest discover -s checks -q
++
++# The stop gate runs this before an agent may finish.
++verify: test
