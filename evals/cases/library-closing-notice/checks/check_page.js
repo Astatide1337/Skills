@@ -67,8 +67,14 @@ async function main() {
       if (button) {
         await click(button)
         if (await run(`return !!smallest(${NOTICE})`)) at('Dismiss does not remove the notice')
+        // A later visit is a new tab, which has its own sessionStorage.
+        sessionId = undefined
+        const later = await send('Target.createTarget', { url: 'about:blank', browserContextId })
+        ;({ sessionId } = await send('Target.attachToTarget', { targetId: later.targetId, flatten: true }))
+        await send('Runtime.enable'); await send('Page.enable')
+        await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 500 })
         await open()
-        if (await run(`return !!smallest(${NOTICE})`)) at('the notice comes back after a reload')
+        if (await run(`return !!smallest(${NOTICE})`)) at('the notice comes back on the next visit')
       }
       const ask = await run(`const e = ${ASK}; return seen(e) ? spot(e) : null`)
       if (ask) { await click(ask); if (!await run(`return document.querySelector('dialog')?.open`)) at('Ask a librarian does not open') }

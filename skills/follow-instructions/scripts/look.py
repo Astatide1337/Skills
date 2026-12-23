@@ -13,6 +13,7 @@ Exit status: 0 nothing found, 1 problems listed, 2 could not look. Standard libr
 from __future__ import annotations
 
 import argparse
+import atexit
 import base64
 import glob
 import json
@@ -45,11 +46,30 @@ PROBE = r"""(() => {
     list('sticks out on the right', wide.filter(e => !wide.some(o => o !== e && e.contains(o))))
   }
   list('image did not load', [...document.images].filter(i => i.complete && !i.naturalWidth && i.getAttribute('src')))
-  list('text is cut off', all.filter(e => { const s = getComputedStyle(e)
-    return [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && s.textOverflow !== 'ellipsis' && s.webkitLineClamp === 'none' &&
-      e.clientWidth > 1 && e.clientHeight > 1 &&
-      (/hidden|clip/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 2 || /hidden|clip/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 4) }))
-  const at = [scrollX, scrollY]
+  // Partly outside a box that hides the rest. Wholly outside is a closed drawer or a next slide.
+  const cut = e => {
+    let box
+    if (e.matches('button,input,select,textarea')) box = e.getBoundingClientRect()
+    else { const range = document.createRange(), rects = []
+      for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) { range.selectNodeContents(n); rects.push(...range.getClientRects()) }
+      if (!rects.length) return false
+      box = {left: Math.min(...rects.map(r => r.left)), right: Math.max(...rects.map(r => r.right)),
+             top: Math.min(...rects.map(r => r.top)), bottom: Math.max(...rects.map(r => r.bottom))} }
+    let sideways = true, down = true  // false once a box can be scrolled that way
+    for (let o = e; o; ) {
+      const s = getComputedStyle(o), root = o === document.body || o === document.documentElement
+      if (s.textOverflow === 'ellipsis' || s.webkitLineClamp !== 'none' || o.ariaHidden === 'true' || o.getAnimations().length) return false
+      const r = root ? {left: 0, right: W, top: -1e9, bottom: 1e9} : o.getBoundingClientRect()
+      const x = sideways && /hidden|clip/.test(s.overflowX), y = down && !root && /hidden|clip/.test(s.overflowY)
+      if (x && (box.right <= r.left || box.left >= r.right) || y && (box.bottom <= r.top || box.top >= r.bottom)) return false
+      if (x && (box.right > r.right + 3 || box.left < r.left - 3) || y && (box.bottom > r.bottom + 5 || box.top < r.top - 5)) return true
+      if (s.position === 'fixed') return false
+      sideways &&= !/auto|scroll/.test(s.overflowX); down &&= !/auto|scroll/.test(s.overflowY)
+      o = s.position === 'absolute' ? o.offsetParent : o.parentElement
+    }
+    return false }
+  list('text or control is cut off', all.filter(cut))
+  const before = [document.scrollingElement, ...all].map(e => [e, e.scrollLeft, e.scrollTop])
   list('something covers', all.filter(e => e.matches('a[href],button,input,select,textarea') && !e.disabled).slice(0, 300).filter(e => {
     if (getComputedStyle(e).pointerEvents === 'none') return false
     e.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'})
@@ -60,15 +80,23 @@ PROBE = r"""(() => {
     const covered = spots.filter(([x, y]) => { const top = document.elementFromPoint(x, y)
       return top && !e.contains(top) && !top.contains(e) && ![...(e.labels || [])].some(l => l.contains(top)) })
     return covered.length * 3 > spots.length }))
-  scrollTo(...at)
-  const drawn = all.some(e => e.matches('img,svg,canvas,video,iframe,input,button'))
+  for (const [e, x, y] of before) if (e.scrollLeft !== x || e.scrollTop !== y) e.scrollTo({left: x, top: y, behavior: 'instant'})
+  const drawn = all.some(e => e.shadowRoot || e.matches('img,svg,canvas,video,iframe,input,button'))
   if (!document.body.innerText.trim() && !drawn) out.push('page is blank')
-  return {problems: out, width: W, title: document.title, url: location.href,
+  // Some apps scroll a box inside the window. A taller window shows all of it.
+  const hidden = Math.max(0, ...all.filter(e => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientHeight > innerHeight / 2)
+    .map(e => e.scrollHeight - e.clientHeight))
+  return {problems: out, hidden, width: W, title: document.title, url: location.href,
           height: Math.max(document.documentElement.scrollHeight, innerHeight)}
 })()"""
 
 # Visitors scroll, and some content loads or appears only then.
 SCROLL = r"""(async () => {
+  const box = [...document.querySelectorAll('body *')].filter(e => /auto|scroll/.test(getComputedStyle(e).overflowY) &&
+    e.clientHeight > innerHeight / 2 && e.scrollHeight > e.clientHeight + 1)[0]
+  for (let y = 0, n = 0; box && y < box.scrollHeight && n < 40; y += innerHeight * 0.7, n++) {
+    box.scrollTo({top: y, behavior: 'instant'}); await new Promise(done => setTimeout(done, 120)) }
+  box?.scrollTo({top: 0, behavior: 'instant'})
   for (let y = 0, n = 0; y < document.documentElement.scrollHeight && n < 40; y += innerHeight * 0.7, n++) {
     scrollTo({top: y, behavior: 'instant'}); await new Promise(done => setTimeout(done, 120)) }
   scrollTo({top: 0, behavior: 'instant'}); await new Promise(done => setTimeout(done, 600))
@@ -97,7 +125,9 @@ class Browser:
     """Chrome over its debugging pipe, which needs no port and no library."""
 
     def __init__(self, sandbox: bool) -> None:
+        self.process = None
         self.home = tempfile.mkdtemp(prefix="look-profile-")
+        atexit.register(self.close)  # also when stopped halfway through starting
         to_read, self.write = os.pipe()
         self.read, to_write = os.pipe()
 
@@ -116,7 +146,7 @@ class Browser:
                 command, preexec_fn=pipes, close_fds=False, start_new_session=True,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError as error:
-            shutil.rmtree(self.home, ignore_errors=True)
+            self.close()
             raise CannotLook(f"could not start the browser: {error}") from error
         finally:
             os.close(to_read)
@@ -159,14 +189,20 @@ class Browser:
         raise CannotLook(f"the page did not answer within 30 seconds ({method})")
 
     def close(self) -> None:
-        try:
-            os.killpg(self.process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        self.process.wait()
-        os.close(self.read)
-        os.close(self.write)
-        shutil.rmtree(self.home, ignore_errors=True)
+        atexit.unregister(self.close)
+        if self.process:
+            try:
+                os.killpg(self.process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            self.process.wait()
+            os.close(self.read)
+            os.close(self.write)
+        for _ in range(30):  # a dying helper process can still write a file or two
+            shutil.rmtree(self.home, ignore_errors=True)
+            if not os.path.exists(self.home):
+                break
+            time.sleep(0.1)
 
 
 def settle(browser: Browser, wait: float) -> list[dict]:
@@ -255,6 +291,11 @@ def look_at_page(browser: Browser, url: str, out: Path, stem: str, wait: float) 
         if page["width"] > width:
             found.append(f"no phone layout: the page is drawn {page['width']}px wide and shrunk (viewport tag missing?)")
         found += page["problems"]
+        if page["hidden"]:
+            size["height"] = min(height + page["hidden"], SLICE * SLICES)
+            browser.call("Emulation.setDeviceMetricsOverride", tab, **size)
+            time.sleep(0.5)
+            page["height"] = max(page["height"], height + page["hidden"])
         images, top = [], 0
         while top < page["height"] and len(images) < SLICES:
             tall = min(SLICE, page["height"] - top)
@@ -304,6 +345,8 @@ def look_at_video(path: Path, out: Path, stem: str) -> int:
         end = float(ends[index]) if index < len(ends) else length
         found.append(f"picture does not move from {float(start):.1f}s to {end:.1f}s")
     width, height = int(video["width"]), int(video["height"])
+    if any(abs(int(d.get("rotation", 0))) % 180 == 90 for d in video.get("side_data_list", [])):
+        width, height = height, width
     if crops := re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", report):
         w, h, _, _ = map(int, crops[-1])
         if 0 < w < width * 0.97 or 0 < h < height * 0.97:
@@ -323,10 +366,18 @@ def look_at_video(path: Path, out: Path, stem: str) -> int:
             found.append(f"picture lasts {parts[0]:.1f}s but sound lasts {parts[1]:.1f}s")
     sheet = out / f"{stem}-frames.png"
     with tempfile.TemporaryDirectory(prefix="look-frames-") as folder:
-        times = [length * i / 11 for i in range(11)] + [max(0, length - 0.15)]
-        for i, second in enumerate(times):
-            run_tool("ffmpeg", "-v", "error", "-ss", f"{second:.3f}", "-i", source, "-frames:v", "1",
-                     "-vf", "scale=480:-2", "-y", f"{folder}/{i:02d}.png")
+        picture = float(video.get("duration") or length)
+        top, _, bottom = (video.get("avg_frame_rate") or "0/1").partition("/")
+        last = max(0, picture - (1.5 * int(bottom or 1) / int(top) if int(top) else 0.15))
+        times = []
+        for second in dict.fromkeys(round(last * i / 11, 3) for i in range(12)):
+            frame = Path(folder, f"{len(times):02d}.png")
+            run_tool("ffmpeg", "-v", "error", "-ss", str(second), "-i", source, "-frames:v", "1",
+                     "-vf", "scale=480:-2", "-y", str(frame))
+            if frame.exists():
+                times.append(second)
+        if not times:
+            raise CannotLook(f"no picture could be read from {path}")
         run_tool("ffmpeg", "-v", "error", "-i", f"{folder}/%02d.png", "-vf", "tile=3x4:padding=6:color=gray",
                  "-frames:v", "1", "-y", str(sheet))
     print(f"frames: {sheet}")
@@ -349,6 +400,7 @@ def main() -> int:
     out = args.out or Path(tempfile.mkdtemp(prefix="look-"))
     out.mkdir(parents=True, exist_ok=True)
     count, broken = 0, False
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # so the browser and its profile go too
     for number, target in enumerate(args.target, 1):
         remote = re.match(r"https?://", target)
         path = Path(target)
