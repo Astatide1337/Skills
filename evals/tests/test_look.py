@@ -62,6 +62,8 @@ PAGES = {
     "no-drawer": DRAWER.format(""),
     "box": "<style>html,body{height:100%;margin:0;overflow:hidden}main{height:100%;overflow:auto}</style>"
            "<main><div style='height:3000px'>top</div>end</main>",
+    "pinned": "<style>body{margin:0}</style><div style='height:6000px'>"
+              "<div style='position:sticky;top:0;height:700px;background:repeating-linear-gradient(45deg,red 0 9px,blue 9px 18px)'></div></div>",
     "component": "<x-a></x-a><script>customElements.define('x-a', class extends HTMLElement { connectedCallback() {"
                  "this.attachShadow({mode: 'open'}).innerHTML = '<h1>Hi</h1>'; this.style.display = 'block' }})</script>",
     "late": "<div style='height:3000px'></div><p id=late>.</p><script>new IntersectionObserver(seen => {"
@@ -124,6 +126,10 @@ class PageTests(unittest.TestCase):
 
     def test_a_page_that_scrolls_in_a_box_is_pictured_whole(self) -> None:
         self.assertTrue(self.picture("box", "phone-2").exists())
+
+    def test_a_pinned_part_is_in_every_picture_it_covers(self) -> None:
+        # An empty picture compresses to almost nothing; the striped one does not.
+        self.assertGreater(self.picture("pinned", "phone-2").stat().st_size, 10_000)
 
     def test_web_components_are_not_blank(self) -> None:
         self.assertEqual(self.found["component"]["phone"], [])
