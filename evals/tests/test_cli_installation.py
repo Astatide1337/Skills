@@ -74,11 +74,11 @@ class InstallationBoundaryTests(unittest.TestCase):
         artifact = self.root / 'artifact'
         for content, expected in [('valid', 0), ('invalid', 1)]:
             artifact.write_text(content)
-            result = subprocess.run(['sh', '-c', command], cwd=self.root,
+            result = subprocess.run(['sh', '-c', command], cwd=self.root, stdin=subprocess.DEVNULL,
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, expected, result.stderr)
         checker.unlink()
-        result = subprocess.run(['sh', '-c', command], cwd=self.root,
+        result = subprocess.run(['sh', '-c', command], cwd=self.root, stdin=subprocess.DEVNULL,
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 2, result.stderr)
 
