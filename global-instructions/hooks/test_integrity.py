@@ -132,10 +132,16 @@ class Report:
     # Every per-file declaration change, growth included. Only the digest uses it,
     # so a new removal offset by unrelated growth still changes the finding.
     count_changes: list[str] = field(default_factory=list)
+    # The files behind tests_removed, and those whose removal the PR explains.
+    files_losing_tests: list[str] = field(default_factory=list)
+    explained: dict[str, str] = field(default_factory=dict)
+
+    def unexplained(self) -> list[str]:
+        return [path for path in self.files_losing_tests if path not in self.explained]
 
     def failures(self, allow: set[str]) -> list[str]:
         found = []
-        if self.tests_removed and "tests" not in allow:
+        if self.tests_removed and self.unexplained() and "tests" not in allow:
             found.append("tests")
         if self.markers_added and "tests" not in allow:
             found.append("markers")
@@ -318,6 +324,7 @@ def compare(repo: Path, base: str, head: str) -> Report:
     declarations: dict[str, list[int]] = {}
     markers: dict[str, list[int]] = {}
     details: dict[str, list[str]] = {}
+    losing: dict[str, list[str]] = {}
     for old_path, new_path in changed_paths(repo, base, head):
         path = new_path or old_path
         old = blob(repo, base, old_path) if old_path else ""
@@ -343,6 +350,7 @@ def compare(repo: Path, base: str, head: str) -> Report:
                 report.count_changes.append(f"{path}: {before} -> {after}")
             if after < before:
                 details.setdefault(lang, []).append(f"{path}: {before} -> {after}")
+                losing.setdefault(lang, []).append(path)
         elif name == "package.json":
             old_scripts, new_scripts = watched_scripts(old), watched_scripts(new)
             for key in sorted(set(old_scripts) | set(new_scripts)):
@@ -381,12 +389,28 @@ def compare(repo: Path, base: str, head: str) -> Report:
             report.tests_removed.append(
                 f"{lang}: {before - after} fewer test declaration(s) ({changes})"
             )
+            report.files_losing_tests.extend(losing.get(lang, []))
     for lang, (before, after) in sorted(markers.items()):
         if after > before:
             report.markers_added.append(
                 f"{lang}: {after - before} new skip/only/todo marker(s)"
             )
     return report
+
+
+def explanations(description: str) -> dict[str, str]:
+    """`Removed test: path/to/test_file.py: why nobody needs it`, one line per file.
+
+    The owner lets agents remove tests of deleted code and useless tests, as long as
+    the pull request says so where a reader sees it, so hidden comments do not count.
+    """
+    visible = re.sub(r"<!--.*?(?:-->|\Z)", "", description, flags=re.DOTALL)
+    found = {}
+    for line in visible.splitlines():
+        match = re.match(r"\s*(?:[-*]\s+)?Removed test:\s+`?([^`\s]+?)`?:\s+(.+)", line, re.IGNORECASE)
+        if match and len(match.group(2).split()) >= 3:
+            found[match.group(1)] = match.group(2).strip()
+    return found
 
 
 def render(report: Report, failures: list[str]) -> str:
@@ -405,8 +429,18 @@ def render(report: Report, failures: list[str]) -> str:
         lines.append(
             "Test files edited (review these): " + ", ".join(report.tests_touched)
         )
+    named = [path for path in report.files_losing_tests if path in report.explained]
+    if named:
+        lines.append("Removals explained in the pull request:")
+        lines.extend(f"  - {path}: {report.explained[path]}" for path in named)
     if failures:
         lines.append("")
+        if "tests" in failures:
+            lines.append(
+                "If a removed test covered only code that is gone, or could not fail, say so in "
+                "the pull request description, one line per file, and this check runs again:"
+            )
+            lines.extend(f"  Removed test: {path}: <why>" for path in report.unexplained())
         lines.append(
             "These changes weaken a check. Restore them, or get explicit human approval "
             "(CI labels: tests-ok:<full-head-sha>, gates-ok:<full-head-sha>)."
@@ -462,6 +496,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--approvers", default="", help="comma-separated logins allowed to approve"
     )
+    parser.add_argument(
+        "--description", help="file with the PR description, which may explain removed tests"
+    )
     parser.add_argument("--json", action="store_true", help="print a JSON report")
     args = parser.parse_args(argv)
     repo = Path(args.repo).resolve()
@@ -479,6 +516,8 @@ def main(argv: list[str] | None = None) -> int:
             }
             allow |= approvals(events, args.approval_head, approvers)
         report = compare(repo, resolve(repo, args.base), resolve(repo, args.head))
+        if args.description:
+            report.explained = explanations(Path(args.description).read_text(encoding="utf-8"))
     except (RuntimeError, OSError, ValueError) as error:
         print(f"test_integrity: {error}", file=sys.stderr)
         return 2
