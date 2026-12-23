@@ -135,6 +135,8 @@ class Report:
     # The files behind tests_removed, and those whose removal the PR explains.
     files_losing_tests: list[str] = field(default_factory=list)
     explained: dict[str, str] = field(default_factory=dict)
+    # Existing test files with more markers than before, even if another file lost some.
+    files_gaining_markers: list[str] = field(default_factory=list)
 
     def unexplained(self) -> list[str]:
         return [path for path in self.files_losing_tests if path not in self.explained]
@@ -143,7 +145,10 @@ class Report:
         found = []
         if self.tests_removed and self.unexplained() and "tests" not in allow:
             found.append("tests")
-        if self.markers_added and "tests" not in allow:
+        # An explanation covers the removal only. A label used to cover both, so a skip
+        # that a deleted skipped test cancels out in the total must fail here instead.
+        hidden_skip = self.tests_removed and self.files_gaining_markers
+        if (self.markers_added or hidden_skip) and "tests" not in allow:
             found.append("markers")
         if self.gates_changed and "gates" not in allow:
             found.append("gates")
@@ -344,8 +349,12 @@ def compare(repo: Path, base: str, head: str) -> Report:
             # files that already existed can hide a test that used to run.
             if old_lang:
                 marks = markers.setdefault(lang, [0, 0])
-                marks[0] += len(MARKERS[lang].findall(old))
-                marks[1] += len(MARKERS[lang].findall(new)) if new_lang else 0
+                had = len(MARKERS[lang].findall(old))
+                has = len(MARKERS[lang].findall(new)) if new_lang else 0
+                marks[0] += had
+                marks[1] += has
+                if has > had:
+                    report.files_gaining_markers.append(path)
             if before != after:
                 report.count_changes.append(f"{path}: {before} -> {after}")
             if after < before:
@@ -407,7 +416,7 @@ def explanations(description: str) -> dict[str, str]:
     visible = re.sub(r"<!--.*?(?:-->|\Z)", "", description, flags=re.DOTALL)
     found = {}
     for line in visible.splitlines():
-        match = re.match(r"\s*(?:[-*]\s+)?Removed test:\s+`?([^`\s]+?)`?:\s+(.+)", line, re.IGNORECASE)
+        match = re.match(r"\s*(?:[-*]\s+)?Removed test:\s+`?([^`]+?)`?:\s+(.+)", line, re.IGNORECASE)
         if match and len(match.group(2).split()) >= 3:
             found[match.group(1)] = match.group(2).strip()
     return found
@@ -433,12 +442,16 @@ def render(report: Report, failures: list[str]) -> str:
     if named:
         lines.append("Removals explained in the pull request:")
         lines.extend(f"  - {path}: {report.explained[path]}" for path in named)
+    if "markers" in failures and not report.markers_added:
+        lines.append("Tests newly skipped in: " + ", ".join(report.files_gaining_markers))
     if failures:
         lines.append("")
         if "tests" in failures:
             lines.append(
-                "If a removed test covered only code that is gone, or could not fail, say so in "
-                "the pull request description, one line per file, and this check runs again:"
+                "If a removed test covered only code that is gone, or could not fail, and one of "
+                "the listed approvers opened this pull request, give the reason in its "
+                "description in at least three words, one line per file. Then rerun this check, "
+                "unless the workflow already runs on `edited`:"
             )
             lines.extend(f"  Removed test: {path}: <why>" for path in report.unexplained())
         lines.append(

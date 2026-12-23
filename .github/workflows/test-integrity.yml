@@ -7,7 +7,8 @@ name: test-integrity
 #   gates-ok:<full-head-sha>   approve changed check configuration
 #
 # Removed tests also pass without a label when an approver's own pull request says why
-# in its description, one line per file: `Removed test: path/to/test_file.py: <why>`.
+# in its description, one line per file: `Removed test: path/to/test_file.py: <why>`,
+# with at least three words for why.
 #
 # An approval label must be named tests-ok:<full-head-sha> or
 # gates-ok:<full-head-sha>, and applied by a human (one of `approvers`

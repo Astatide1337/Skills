@@ -206,7 +206,7 @@ jobs:
 
 - **Make it a required status check.** Otherwise a PR can delete the job.
 - **Pin both refs to the same commit** so the checker cannot change underneath you.
-- **To remove a test nobody needs,** add `Removed test: path/to/test_file.py: <why>` to the PR description, one line per file. It counts only on a pull request opened by one of `approvers`, and only for removed tests; skip markers and changed settings still need a label.
+- **To remove a test nobody needs,** add `Removed test: path/to/test_file.py: <why>` to the PR description, one line per file, with a reason of at least three words. It counts only on a pull request opened by one of `approvers`, and only for removed tests; skip markers and changed settings still need a label.
 - **To approve any other intentional change,** apply `tests-ok:<full-head-sha>` or `gates-ok:<full-head-sha>`. Create the label with the PR's full 40-character head SHA. Only human label events from `approvers` count. New commits need new labels; unsuffixed or old-head labels never approve a change.
 
 Run the same check locally before pushing:

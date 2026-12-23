@@ -451,6 +451,30 @@ class WorkflowTests(unittest.TestCase):
             repo.write({"tests/test_b.py": PY_TESTS, "ruff.toml": "line-length = 200\n"})
             self.assertFalse(passes(line), "a changed setting")
 
+    def test_an_explained_removal_cannot_hide_a_new_skip(self):
+        skip = "import pytest\n\n\n@pytest.mark.skip\n"
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Repo(Path(directory), {"tests/test_a.py": PY_TESTS + skip + ONE_PY_TEST,
+                                          "tests/test_b.py": ONE_PY_TEST})
+            repo.write({"tests/test_a.py": PY_TESTS, "tests/test_b.py": skip + ONE_PY_TEST})
+            report = test_integrity.compare(
+                repo.path, repo.base, test_integrity.snapshot_tree(repo.path)
+            )
+        report.explained = {"tests/test_a.py": "covered the deleted importer"}
+        self.assertEqual(report.markers_added, [], "the totals cancel out")
+        self.assertEqual(report.failures(set()), ["markers"])
+        self.assertIn("tests/test_b.py", test_integrity.render(report, ["markers"]))
+        self.assertEqual(report.failures({"tests"}), [])
+
+    def test_explanations_accept_ordinary_paths(self):
+        for path in ("my tests/test_a.py", "src/a b.test.ts", "tests/caf\xe9_test.py"):
+            for line in (f"Removed test: {path}: the code is gone\r\n",
+                         f"* removed test: `{path}`: the code is gone"):
+                with self.subTest(line=line):
+                    self.assertEqual(
+                        test_integrity.explanations(line), {path: "the code is gone"}
+                    )
+
     def test_only_an_approver_can_explain_a_removal(self):
         sys.path.insert(0, str(HOOKS))
         import fetch_approval_events as fetch
