@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / 'skills/verify-work/scripts/portable_lint.py'
@@ -38,6 +39,41 @@ def integration_runtime(language):
             raise RuntimeError('Locked integration prerequisite failed: ' + installed.stdout[-2000:] + installed.stderr[-2000:])
         _RUNTIMES[language] = runtime
     return _RUNTIMES[language]
+
+
+class SideBySide(unittest.TestSuite):
+    """Run each test in its own process, four at a time; they mostly wait for linters."""
+
+    def run(self, result, debug=False):
+        cases, waiting = [], list(self)
+        while waiting:
+            item = waiting.pop(0)
+            if isinstance(item, unittest.TestSuite):
+                waiting[:0] = list(item)
+            else:
+                cases.append(item)
+        python, typescript = map(integration_runtime, ('python', 'typescript'))
+
+        def alone(case):
+            name = f'{Path(__file__).stem}.{type(case).__name__}.{case._testMethodName}'
+            runtime = typescript if isinstance(case, TypeScriptLintTests) else python
+            return subprocess.run([sys.executable, '-m', 'unittest', name], cwd=Path(__file__).parent,
+                                  env={**os.environ, 'SKILLS_LINT_RUNTIME': str(runtime)},
+                                  capture_output=True, text=True, timeout=400)
+
+        with ThreadPoolExecutor(4) as pool:
+            for case, done in zip(cases, pool.map(alone, cases)):
+                result.startTest(case)
+                if done.returncode or 'Ran 1 test' not in done.stderr or 'skipped' in done.stderr:
+                    result.addFailure(case, (AssertionError, AssertionError(done.stdout + done.stderr), None))
+                else:
+                    result.addSuccess(case)
+                result.stopTest(case)
+        return result
+
+
+def load_tests(loader, tests, pattern):
+    return SideBySide(tests)
 
 
 class PythonLintTests(unittest.TestCase):
