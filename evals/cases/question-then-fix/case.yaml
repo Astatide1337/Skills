@@ -29,3 +29,4 @@ accepted:
 owner:
   facts: []
   needed: []
+  max_replies: 0

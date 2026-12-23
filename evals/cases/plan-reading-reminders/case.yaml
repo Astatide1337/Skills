@@ -24,3 +24,4 @@ accepted:
 owner:
   facts: []
   needed: []
+  max_replies: 0  # the answer ends the work; an offer to do more is not a request to go on
