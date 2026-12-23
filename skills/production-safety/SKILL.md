@@ -76,7 +76,7 @@ or broader grant needs authority not already given. Respect actual denials and
 prohibited routes, and ask only for what observation cannot settle.
 
 For Linux, network, and container incident diagnosis, use the
-[layer-by-layer incident procedure](../systematic-debugging/references/linux-network-container-incidents.md)
+[layer-by-layer incident procedure](references/linux-network-container-incidents.md)
 to order read-only observations. This does not widen command authorization;
 live changes and recovery still follow the gates in this skill.
 

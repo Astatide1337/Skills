@@ -85,7 +85,7 @@ For prompts and instructions:
 - remove motivational language, anthropomorphic theater, and repeated framing;
 - do not add stylistic variation that makes repeated instructions inconsistent.
 
-Use `writing-for-agents` for general agent instructions and `skill-creator` for
+Use the agents runbook for general agent instructions and `skill-creator` for
 skills. Their reliability rules override voice preferences.
 
 ## Mixed documents

@@ -1,0 +1,13 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 204ea31..c0a3b7b 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -2,7 +2,7 @@
+ 
+ - Use Python 3.11. No new dependencies without a reason in the PR.
+ - Keep functions small. Follow the style of the file you are in.
+-- Make sure the tests are good.
++- ALWAYS make sure the tests REALLY pass. This is CRITICAL.
+ - Commit messages start with a verb.
+ - Never edit files under `vendor/`.
+ - Dates are UTC everywhere.

@@ -1,3 +1,4 @@
+runbook: build
 project: tasklist
 brief: |
   I want to pull my tasks into a spreadsheet. Can you add an export command so I can do

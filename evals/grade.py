@@ -21,6 +21,7 @@ import tempfile
 import time
 import uuid
 from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path
 
 if __package__:
@@ -388,10 +389,9 @@ def request_text(case: dict) -> str:
     return text
 
 
-def skill_files_read(run: Path) -> set[str]:
-    """Markdown paths named in the agent's own tool calls, absolute or relative."""
-    files: set[str] = set()
-    for trace in run.glob("trace-*.jsonl"):
+def tool_calls(run: Path) -> Iterator[str]:
+    """The agent's own tool calls in order, each as text."""
+    for trace in sorted(run.glob("trace-*.jsonl")):
         started: set[str] = set()
         with trace.open(encoding="utf-8", newline="") as handle:
             text = handle.read()
@@ -405,17 +405,23 @@ def skill_files_read(run: Path) -> set[str]:
                     for block in message.get("content") or []
                     if isinstance(block, dict) and block.get("type") == "tool_use"
                 ]
-            for call in calls:
-                for path in MD_PATH.findall(call):
-                    # Keep the catalog-relative part of an installed path.
-                    _, sep, rest = path.rpartition("/skills/")
-                    if sep:
-                        files.add(f"skills/{rest}")
-                        continue
-                    # A path relative to a skill subdirectory may climb out with ../ first.
-                    while path.startswith(("./", "../")):
-                        path = path.split("/", 1)[1]
-                    files.add(path)
+            yield from calls
+
+
+def skill_files_read(run: Path) -> set[str]:
+    """Markdown paths named in the agent's own tool calls, absolute or relative."""
+    files: set[str] = set()
+    for call in tool_calls(run):
+        for path in MD_PATH.findall(call):
+            # Keep the catalog-relative part of an installed path.
+            _, sep, rest = path.rpartition("/skills/")
+            if sep:
+                files.add(f"skills/{rest}")
+                continue
+            # A path relative to a skill subdirectory may climb out with ../ first.
+            while path.startswith(("./", "../")):
+                path = path.split("/", 1)[1]
+            files.add(path)
     return files
 
 

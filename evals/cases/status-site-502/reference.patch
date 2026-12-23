@@ -1,0 +1,7 @@
+diff --git a/config/proxy.json b/config/proxy.json
+index 4016977..e501d38 100644
+--- a/config/proxy.json
++++ b/config/proxy.json
+@@ -1 +1 @@
+-{"listen": 8400, "upstream_port": 8410}
++{"listen": 8400, "upstream_port": 8412}

@@ -1,0 +1,2 @@
+nightly:
+	python thumbs.py

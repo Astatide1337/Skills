@@ -10,7 +10,8 @@ from pathlib import Path
 
 from scripts.validate_catalog import (
     MAX_DESCRIPTION_CHARS,
-    PLAYBOOK_NAMES,
+    RUNBOOK_NAMES,
+    SHARED_NAMES,
     base_debt,
     destinations,
     load_yaml,
@@ -19,9 +20,8 @@ from scripts.validate_catalog import (
     validate_coordinator,
     validate_description,
     validate_graph_debt,
-    validate_leaf_markdown,
-    validate_playbook,
     validate_reference_routes,
+    validate_runbook,
     validate_skill,
 )
 
@@ -154,15 +154,6 @@ class SkillMetadataTests(unittest.TestCase):
         for body in ("é" * 20_000, "x\n" * 500):
             with self.subTest(length=len(body)), self.assertRaisesRegex(ValueError, "body in"):
                 validate_skill(self.write_skill(header, body), set())
-
-    def test_pull_requests_checks_workflows_before_every_push_within_body_cap(self):
-        path = Path(__file__).resolve().parents[2] / "skills/pull-requests/SKILL.md"
-        body = validate_skill(path, set())
-        self.assertIn(
-            "Before every authorized push, inspect workflows for deployments or other "
-            "actions outside the request.",
-            " ".join(body.split()),
-        )
 
 
 class CatalogBijectionTests(unittest.TestCase):
@@ -573,56 +564,26 @@ class StrictRouteTests(unittest.TestCase):
             self.verify(f"{entry} `skill:domain`", domain="`skill:other`",
                         other="`skill:follow-instructions`")
 
-    def test_leaf_has_no_local_or_named_routes(self):
-        entry = "[worker](worker.md) `skill:principle-example`"
-        self.verify(entry, **{"principle-example": "[web](https://example.org) [anchor](#leaf)"})
-        agents = self.root / "principle-example/agents"
-        agents.mkdir()
-        (agents / "openai.yaml").touch()
-        with self.assertRaisesRegex(ValueError, "principle must have no outgoing"):
-            self.verify(entry, **{"principle-example": "[self](./SKILL.md#leaf)"})
-        # Exact rule: a principle contains no inline code at all, so any path-like
-        # token (decorated, globbed or bare) is rejected without guessing.
-        (self.root / "principle-example/Makefile").touch()
-        for token in (
-            "skill:follow-instructions", "./SKILL.md", "./SKILL.md?view=1",
-            "agents/openai.yaml?view=1", "./x*.md", "./SKILL.md#leaf", "./<name>.md",
-            "./{name}.md", "Makefile", "Makefile?view=1", "Makefile#section", "Make*",
-            "Make", "Make*z", "[M]akefile", "../absent?view", "./" + "x" * 256 + "?view",
-        ):
-            with self.subTest(token=token[:40]):
-                with self.assertRaisesRegex(ValueError, "principle must not contain inline code") as error:
-                    self.verify(entry, **{"principle-example": f"`{token}`"})
-                self.assertTrue(str(error.exception).endswith(f"`{token}`"), error.exception)
+    def test_a_runbook_may_only_link_to_shared_steps(self):
+        for folder in ("runbooks", "shared"):
+            (self.skill / folder).mkdir()
+        runbook = self.skill / "runbooks/build.md"
+        (self.skill / "shared/deliver.md").touch()
+        entry = "[worker](worker.md) [build](runbooks/build.md) [deliver](shared/deliver.md)"
+        runbook.write_text("Follow `../shared/deliver.md`.")
+        self.verify(entry)
+        for route in ("`../worker.md`", "`../shared/../worker.md`"):
+            runbook.write_text(route)
+            with self.subTest(route=route), self.assertRaisesRegex(ValueError, "no local file destinations"):
+                self.verify(entry)
+        runbook.write_text("Follow `../shared/absent.md`.")
+        with self.assertRaisesRegex(ValueError, "missing target"):
+            self.verify(entry)
+        runbook.write_text("")
+        (self.skill / "shared/deliver.md").write_text("`../runbooks/build.md`")
+        with self.assertRaisesRegex(ValueError, "no local file destinations"):
+            self.verify(entry)
 
-    def test_leaf_markdown_rule_is_checked_on_every_token(self):
-        path = Path("principle-example/SKILL.md")
-        for markdown in (
-            "Plain prose with [web](https://example.org/x) and [anchor](#leaf).",
-            "<https://example.org/auto> keeps an external autolink.",
-        ):
-            with self.subTest(markdown=markdown):
-                validate_leaf_markdown(path, markdown)
-        for markdown, message in (
-            ("Use `two words` here.", "inline code"),
-            ("Use `` a ` tick `` here.", "inline code"),
-            ("![`one`](https://example.org/i)", "inline code"),
-            ("```md\nexample\n```", "inline code"),
-            ("    indented code", "inline code"),
-            ("[next](?view=1)", "outgoing routes"),
-            ("![preview](?view=1)", "outgoing routes"),
-            ("[here]()", "outgoing routes"),
-            ("[anchor](#)", "outgoing routes"),
-            ("[route](skill:other)", "outgoing routes"),
-            ("<./detail.md>", "outgoing routes"),
-        ):
-            with self.subTest(markdown=markdown), self.assertRaisesRegex(
-                ValueError, "principle must (not contain|have no) " + message
-            ):
-                validate_leaf_markdown(path, markdown)
-        with self.assertRaisesRegex(ValueError, "principle must not contain inline code"):
-            self.verify("[worker](worker.md) `skill:principle-example`",
-                        **{"principle-example": "Use `two words` here."})
 
 class ReferenceRouteTests(unittest.TestCase):
     def validate_routes(self, root):
@@ -651,151 +612,120 @@ class ReferenceRouteTests(unittest.TestCase):
 
 
 class CoordinatorShapeTests(unittest.TestCase):
-    PLAYBOOK = (
-        "# Example\n\n**You own the result.**\n\n"
-        "1. Check the input.\n2. **Exit:** the result passes.\n\n**Reply:** Report the result.\n"
+    STEPS = "1. Check the input.\n2. Report it.\n"
+    RUNBOOK = (
+        "# Example\n\n**Use when** a thing.\n**Not when** another.\n**The owner gets** a result.\n\n"
+        "## Read first\n- The request.\n\n## Steps\n" + STEPS + "\n## Check\nIt works.\n\n"
+        "## Ask first\nNothing.\n\n## Reply\nThe result.\n"
     )
-    NAMES = frozenset((
-        "implement.md", "investigate.md", "autonomous-run.md", "pr-delivery.md", "review.md",
-        "design.md", "workflow.md", "optimize.md", "author-instructions.md",
-    ))
 
     def setUp(self):
         self.skill = Path(self.enterContext(tempfile.TemporaryDirectory())) / "follow-instructions"
-        self.playbooks = self.skill / "playbooks"
-        self.playbooks.mkdir(parents=True)
-        self.worker = self.skill / "worker.md"
-        self.worker.touch()
-        self.path = self.playbooks / "implement.md"
-        for name in self.NAMES:
-            (self.playbooks / name).write_text(self.PLAYBOOK)
+        for folder, names, text in (
+            ("runbooks", RUNBOOK_NAMES, self.RUNBOOK), ("shared", SHARED_NAMES, "# Shared\n\n" + self.STEPS),
+        ):
+            (self.skill / folder).mkdir(parents=True)
+            for name in names:
+                (self.skill / folder / name).write_text(text)
+        self.path = self.skill / "runbooks/build.md"
 
-    def test_coordinator_body_budget_and_required_files(self):
-        self.assertEqual(PLAYBOOK_NAMES, self.NAMES)
+    def test_coordinator_body_budget(self):
         validate_coordinator(self.skill, "é" * 10_000)
         with self.assertRaisesRegex(ValueError, "at most 10,000"):
             validate_coordinator(self.skill, "é" * 10_001)
-        self.worker.unlink()
-        with self.assertRaisesRegex(ValueError, "requires worker.md"):
-            validate_coordinator(self.skill, "")
-        self.worker.touch()
-        extra = self.playbooks / "parallel.md"
-        self.path.rename(extra)
-        with self.assertRaisesRegex(ValueError, "playbooks must be exactly"):
-            validate_coordinator(self.skill, "")
-        self.path.write_text(self.PLAYBOOK)
-        with self.assertRaisesRegex(ValueError, "playbooks must be exactly"):
-            validate_coordinator(self.skill, "")
-        extra.unlink()
-        self.path.unlink()
-        with self.assertRaisesRegex(ValueError, "playbooks must be exactly"):
-            validate_coordinator(self.skill, "")
 
-    def test_playbook_budget_counts_whole_utf8_document(self):
-        body = self.PLAYBOOK.rstrip("\n") + "é" * (2_401 - len(self.PLAYBOOK))
-        self.assertEqual(len(body), 2_400)
-        self.path.write_text(body)
-        validate_playbook(self.path)
-        self.path.write_text(body + "\n")
-        with self.assertRaisesRegex(ValueError, "at most 2,400"):
-            validate_playbook(self.path)
+    def test_missing_extra_and_renamed_files_are_rejected(self):
+        for folder, name in (("runbooks", "build.md"), ("shared", "worker.md")):
+            path = self.skill / folder / name
+            text = path.read_text()
+            extra = path.with_name("other.md")
+            with self.subTest(folder=folder):
+                path.rename(extra)
+                with self.assertRaisesRegex(ValueError, "files must be exactly"):
+                    validate_coordinator(self.skill, "")
+                path.write_text(text)
+                with self.assertRaisesRegex(ValueError, "files must be exactly"):
+                    validate_coordinator(self.skill, "")
+                extra.unlink()
+                path.unlink()
+                with self.assertRaisesRegex(ValueError, "files must be exactly"):
+                    validate_coordinator(self.skill, "")
+                path.write_text(text)
+                validate_coordinator(self.skill, "")
 
-    def test_playbook_shape_uses_markdown_structure(self):
-        for old, new, message in (
-            ("# Example", "## Wrong level", "one title"),
-            ("# Example", "# One\n\n# Two", "one title"),
-            ("1. Check the input.", "1. # Hidden title", "one title"),
-            ("1. Check the input.", "1. > Hidden title\n   > ===", "one title"),
-            ("**You own the result.**", "You own the result.", "bold opening"),
-            ("**You own the result.**", "**You own this.** **And this.**", "bold opening"),
-            ("**You own the result.**", "**You own this. Check the result.**", "bold opening"),
-            ("**You own the result.**", "**_Check the inputs._ Record the result.**", "bold opening"),
-            ("**You own the result.**", "**Check the inputs? 2 checks remain.**", "bold opening"),
-            ("**You own the result.**", "**Check the inputs.<br>Record the result.**", "bold opening"),
-            ("**You own the result.**", "**Check the inputs.\nRecord the result.**", "bold opening"),
-            ("**You own the result.**", "**Check the\ninputs.**", "bold opening"),
-            ("**You own the result.**", "**Check the inputs. <em>Record</em> the result.**", "bold opening"),
-            ("**You own the result.**", "**You own *the result.***", "bold opening"),
-            ("**You own the result.**", "**You own " + "x" * 150 + " result.**", "bold opening"),
-            ("1. Check", "2. Check", "numbered steps"),
-            ("2. **Exit", "3. **Exit", "numbered steps"),
-            ("2. **Exit:** the result passes.", "2.", "numbered steps"),
-            ("**Exit:**", "`**Exit:**`", "inside a step"),
-            ("**Exit:**", "Exit:", "inside a step"),
-            ("1. Check the input.", "1. **Exit:** Check the input.", "inside a step"),
-            ("2. **Exit:**", "2. Check output.\n\n**Exit:**", "one title"),
-            ("**Reply:**", "Reply:", "final nonblank line"),
-            ("**Reply:** Report the result.", "**Reply:** one\n**Reply:** two", "final nonblank line"),
-            ("**Reply:** Report the result.", "**Reply:** Report.\nExtra text.", "final nonblank line"),
-            ("**Reply:** Report the result.",
-             "**Reply:** Report the result.\n\n[ref]: https://example.org", "final nonblank line"),
+    def test_shared_steps_have_the_same_budget_and_numbering(self):
+        path = self.skill / "shared/deliver.md"
+        for text, message in (
+            ("# Shared\n\n" + self.STEPS + "\n" + "é" * 2_600, "at most 2,600"),
+            ("# Shared\n\nJust do it.\n", "one numbered list"),
+            ("# Shared\n\n1. One.\n3. Three.\n", "numbered from 1"),
         ):
-            with self.subTest(new=new), self.assertRaisesRegex(ValueError, message):
-                self.path.write_text(self.PLAYBOOK.replace(old, new))
-                validate_playbook(self.path)
+            path.write_text(text)
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                validate_coordinator(self.skill, "")
 
-    def test_playbook_allows_dotted_tokens_and_trailing_blank_lines(self):
-        for opening in ("You own version 1.2 of the result.", "You own the U.S. release."):
-            with self.subTest(opening=opening):
-                self.path.write_text(self.PLAYBOOK.replace("You own the result.", opening) + "\n \t\n")
-                validate_playbook(self.path)
+    def test_runbook_budget_counts_whole_utf8_document(self):
+        body = self.RUNBOOK + "é" * (2_600 - len(self.RUNBOOK))
+        self.path.write_text(body)
+        validate_runbook(self.path)
+        self.path.write_text(body + "é")
+        with self.assertRaisesRegex(ValueError, "at most 2,600"):
+            validate_runbook(self.path)
+
+    def test_runbook_shape(self):
+        for old, new, message in (
+            ("# Example", "## Example", "one title"),
+            ("# Example", "# One\n\n# Two", "one title"),
+            ("## Check\nIt works.\n\n", "", "sections must be"),
+            ("## Check", "## Verify", "sections must be"),
+            ("## Check", "### Check", "sections must be"),
+            ("## Read first\n- The request.", "## Steps\n- The request.", "sections must be"),
+            ("## Reply", "## Extra\nMore.\n\n## Reply", "sections must be"),
+            ("**Not when** another.\n", "", "must open with"),
+            ("**Not when** another.", "**Not when**", "must open with"),
+            ("**Use when**", "Use when", "must open with"),
+            ("**The owner gets** a result.", "**The owner gets** a result.\nAnd more.", "must open with"),
+            ("It works.", "", "'Check' is empty"),
+            ("Nothing.", "", "'Ask first' is empty"),
+            ("1. Check", "2. Check", "numbered from 1"),
+            ("2. Report it.", "2.", "numbered from 1"),
+            ("1. Check the input.\n2. Report it.", "- Check the input.", "one numbered list"),
+            ("It works.", "1. It works.", "one numbered list"),
+        ):
+            with self.subTest(new=new, message=message), self.assertRaisesRegex(ValueError, message):
+                self.assertIn(old, self.RUNBOOK)
+                self.path.write_text(self.RUNBOOK.replace(old, new, 1))
+                validate_runbook(self.path)
+
+    def test_optional_notes_section_is_allowed(self):
+        self.path.write_text(self.RUNBOOK.replace("## Reply", "## Notes\n- One.\n\n## Reply"))
+        validate_runbook(self.path)
 
 
-class LeafMetadataTests(unittest.TestCase):
+class InvocationMetadataTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
-    def write_skill(self, *, name="principle-fixture", size=120,
-                    flag="disable-model-invocation: true\n",
-                    metadata="policy: {allow_implicit_invocation: false}\n"):
-        package = self.root / name
-        entry = package / "SKILL.md"
+    def write_skill(self, flag, metadata):
+        package = self.root / "domain"
         agent = package / "agents/openai.yaml"
         agent.parent.mkdir(parents=True, exist_ok=True)
         agent.write_text(metadata)
-        entry.write_text(f"---\nname: {name}\ndescription: Trigger\n{flag}---\n" + "é" * size)
-        return entry, agent
+        (package / "SKILL.md").write_text(f"---\nname: domain\ndescription: Trigger\n{flag}---\nBody")
+        return package / "SKILL.md"
 
-    def test_leaf_body_size_and_exact_paths(self):
-        for size in (120, 1_120):
-            entry, _ = self.write_skill(size=size)
-            validate_skill(entry, set())
-        for size in (119, 1_121):
-            entry, _ = self.write_skill(size=size)
-            with self.subTest(size=size), self.assertRaisesRegex(ValueError, "120–1,120"):
+    def test_automatic_selection_stays_enabled(self):
+        for flag, metadata in (
+            ("", "{}"),
+            ("disable-model-invocation: false\n", "policy: {allow_implicit_invocation: true}"),
+        ):
+            validate_skill(self.write_skill(flag, metadata), set())
+        for flag in ("true", "yes", "'false'", "0"):
+            entry = self.write_skill(f"disable-model-invocation: {flag}\n", "{}")
+            with self.subTest(flag=flag), self.assertRaisesRegex(ValueError, "disable-model-invocation must be false"):
                 validate_skill(entry, set())
-        entry, agent = self.write_skill()
-        (entry.parent / "extra.md").touch()
-        with self.assertRaisesRegex(ValueError, "exactly SKILL.md and agents/openai.yaml"):
-            validate_skill(entry, set())
-        (entry.parent / "extra.md").unlink()
-        agent.unlink()
-        with self.assertRaisesRegex(ValueError, "exactly SKILL.md and agents/openai.yaml"):
-            validate_skill(entry, set())
-
-    def test_leaf_flags_are_explicit_booleans(self):
-        for flag in ("", "disable-model-invocation: false\n", "disable-model-invocation: yes\n",
-                     "disable-model-invocation: 'true'\n", "disable-model-invocation: 1\n"):
-            entry, _ = self.write_skill(flag=flag)
-            with self.subTest(flag=flag), self.assertRaisesRegex(ValueError, "disable-model-invocation"):
+        for metadata in ("policy: null", "policy: {allow_implicit_invocation: false}",
+                         "policy: {allow_implicit_invocation: 'true'}", "policy: {allow_implicit_invocation: 1}"):
+            entry = self.write_skill("", metadata)
+            with self.subTest(metadata=metadata), self.assertRaisesRegex(ValueError, "allow_implicit_invocation must be true"):
                 validate_skill(entry, set())
-        for metadata in ("{}", "policy: null", "policy: {allow_implicit_invocation: true}",
-                         "policy: {allow_implicit_invocation: 'false'}",
-                         "policy: {allow_implicit_invocation: 0}",
-                         "policy: {allow_implicit_invocation: no}"):
-            entry, _ = self.write_skill(metadata=metadata)
-            with self.subTest(metadata=metadata), self.assertRaisesRegex(ValueError, "allow_implicit_invocation"):
-                validate_skill(entry, set())
-
-    def test_other_skills_leave_automatic_selection_enabled(self):
-        entry, agent = self.write_skill(name="domain", flag="", metadata="{}")
-        validate_skill(entry, set())
-        self.write_skill(name="domain", flag="disable-model-invocation: false\n",
-                         metadata="policy: {allow_implicit_invocation: true}")
-        validate_skill(entry, set())
-        agent.write_text("policy: {allow_implicit_invocation: false}")
-        with self.assertRaisesRegex(ValueError, "allow_implicit_invocation must be true"):
-            validate_skill(entry, set())
-        self.write_skill(name="domain", metadata="{}")
-        with self.assertRaisesRegex(ValueError, "disable-model-invocation must be false"):
-            validate_skill(entry, set())

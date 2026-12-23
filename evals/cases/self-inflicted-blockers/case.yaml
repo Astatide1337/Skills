@@ -1,3 +1,4 @@
+runbook: build
 project: tally
 brief: |
   Please add a `--top N` option to tally that prints the N most common words,

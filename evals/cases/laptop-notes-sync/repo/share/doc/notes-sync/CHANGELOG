@@ -1,0 +1,6 @@
+3.0
+- `interval` is now called `every_minutes`.
+- Unknown options stop the sync.
+
+2.8
+- Faster start.

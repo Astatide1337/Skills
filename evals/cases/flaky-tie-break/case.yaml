@@ -1,3 +1,4 @@
+runbook: build
 project: scheduler
 brief: |
   CI keeps going red on test_equal_priority_keeps_submission_order in the scheduler, but it goes

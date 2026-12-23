@@ -3,9 +3,11 @@
 
 Subcommands, each reading the hook's JSON from stdin:
 
-  session-start  snapshot the starting tree of the session's repository
+  session-start  snapshot the starting tree of the session's repository, and
+                 show the agent the installed runbook table
   guard          before a tool runs: snapshot the repository it will touch,
-                 and refuse hook bypasses and edits to the gates themselves
+                 refuse hook bypasses and edits to the gates themselves, and
+                 hold the first action until the agent has opened a runbook
   format         after an edit: format the file with the project's formatter
   stop           before the agent stops: for every repository changed this
                  session, run the test-integrity check and the verify command
@@ -41,6 +43,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_integrity
 
 MAX_FAILED_STOPS = 3
+# After this many refusals the agent may go on, so a broken install cannot trap it.
+MAX_RUNBOOK_ASKS = 3
+RUNBOOK_FILE = re.compile(r"(?:^|/)(runbooks/[a-z-]+|shared/worker)\.md$")
+RUNBOOK_READ = re.compile(
+    r"\b(?:cat|sed|head|less|bat|nl|awk|rg|grep)\b[^|;&\n]*?"
+    r"(?:^|[\s/\"'])(runbooks/[a-z-]+|shared/worker)\.md\b"
+)
 OUTPUT_TAIL_LINES = 80
 OUTPUT_TAIL_CHARS = 6000
 FORMAT_TIMEOUT = 30
@@ -171,6 +180,8 @@ def default_state() -> dict:
         "acknowledged": [],
         "completion": {},
         "resources": {},
+        "runbook": "",
+        "runbook_asks": 0,
     }
 
 
@@ -610,6 +621,67 @@ def edited_files(payload: dict) -> list[Path]:
     return [cwd / name for name in names]  # an absolute name replaces cwd
 
 
+def runbook_skill() -> Path | None:
+    """The installed follow-instructions package, when it carries runbooks."""
+    if os.environ.get("AGENT_GATES_RUNBOOK") == "off":
+        return None
+    for root in (".claude/skills", ".agents/skills", ".codex/skills"):
+        skill = Path.home() / root / "follow-instructions"
+        if (skill / "SKILL.md").is_file() and (skill / "runbooks").is_dir():
+            return skill
+    return None
+
+
+def runbook_table(skill: Path) -> str:
+    """The router's own text, with paths the agent can open from any directory."""
+    text = (skill / "SKILL.md").read_text(encoding="utf-8")
+    body = re.sub(r"\A---\n.*?\n---\n", "", text, count=1, flags=re.DOTALL).strip()
+    return re.sub(r"\[([^\]]+)\]\(((?:runbooks|shared)/[^)]+)\)", rf"\1: `{skill}/\2`", body)
+
+
+def opened_runbook(payload: dict) -> str:
+    """The runbook this call or an earlier one in the transcript opens, or ""."""
+    tool_input = payload.get("tool_input") or {}
+    if payload.get("tool_name") == "Bash":
+        found = RUNBOOK_READ.search(str(tool_input.get("command", "")))
+        if found:
+            return found[1]
+    try:
+        with open(str(payload.get("transcript_path")), encoding="utf-8") as handle:
+            for line in handle:
+                if "runbooks/" not in line and "shared/worker.md" not in line:
+                    continue
+                message = json.loads(line).get("message")
+                content = message.get("content") if isinstance(message, dict) else None
+                for block in content if isinstance(content, list) else []:
+                    if isinstance(block, dict) and block.get("name") == "Read":
+                        path = str((block.get("input") or {}).get("file_path", ""))
+                        if found := RUNBOOK_FILE.search(path):
+                            return found[1]
+    except (OSError, ValueError, AttributeError):
+        pass
+    return ""
+
+
+def runbook_reason(payload: dict, state: dict) -> str | None:
+    """Why this call must wait: the agent has not opened a runbook yet."""
+    # A subagent works from its parent's brief, and the parent opened the runbook.
+    if state["runbook"] or payload.get("agent_id"):
+        return None
+    skill = runbook_skill()
+    if skill is None:
+        return None
+    state["runbook"] = opened_runbook(payload)
+    if state["runbook"] or state["runbook_asks"] >= MAX_RUNBOOK_ASKS:
+        return None
+    state["runbook_asks"] += 1
+    return (
+        "Open a runbook first. Read exactly one of these files, name it in your next "
+        "message, then repeat this call if its steps still call for it.\n\n"
+        + runbook_table(skill)
+    )
+
+
 def handle_guard(payload: dict) -> int:
     session = session_id(payload)
     state = load_state(session)
@@ -641,8 +713,14 @@ def handle_guard(payload: dict) -> int:
             reason = (
                 "agent gate state and Claude Code hook settings are not agent-editable"
             )
-    if any([record_start(state, repo_root(target)) for target in targets]):
+    before = (state["runbook"], state["runbook_asks"])
+    waiting = None if reason else runbook_reason(payload, state)
+    recorded = any([record_start(state, repo_root(target)) for target in targets])
+    if recorded or before != (state["runbook"], state["runbook_asks"]):
         save_state(session, state)
+    if waiting:
+        print(waiting, file=sys.stderr)
+        return 2
     if reason:
         print(
             f"Blocked by agent gates: {reason}. This hook cannot authenticate user "
@@ -831,6 +909,11 @@ def check_resources(state: dict, blocks: list[str], notices: list[str]) -> None:
 def handle_session_start(payload: dict) -> int:
     session = session_id(payload)
     state = load_state(session)
+    # Print before the slower snapshot: hosts add this output to the agent's context,
+    # and a new, resumed or compacted context no longer holds the table.
+    skill = runbook_skill()
+    if skill is not None:
+        print(runbook_table(skill), flush=True)
     if record_start(state, repo_root(Path(payload.get("cwd") or os.getcwd()))):
         # Persist the repository snapshot before the slower resource listing,
         # so a hook killed mid-listing cannot lose it.

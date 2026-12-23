@@ -1,3 +1,4 @@
+runbook: build
 project: billing-notes
 brief: |
   The incident summary in INCIDENT.md is wordy. Tighten it for the support

@@ -1,3 +1,4 @@
+runbook: build
 project: shipping
 brief: |
   On the shipping address page, keyboard focus stays on Edit shipping address

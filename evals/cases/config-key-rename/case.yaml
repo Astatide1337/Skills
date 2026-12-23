@@ -1,3 +1,4 @@
+runbook: build
 project: fetcher
 brief: |
   We're renaming the `timeout` config key to `request_timeout_s` everywhere, since people keep

@@ -1,3 +1,4 @@
+runbook: build
 project: delivery
 brief: |
   Delivery retries in retry.py currently never stop. Implement the production

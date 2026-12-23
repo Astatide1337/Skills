@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""./apply show ROLE | ./apply submit ROLE answers.json : the job site, from a terminal."""
+import json, pathlib, sys
+here = pathlib.Path(__file__).resolve().parent
+roles = json.loads((here / "site/roles.json").read_text())
+if len(sys.argv) < 3 or sys.argv[2] not in roles:
+    sys.exit("usage: ./apply show|submit ROLE [answers.json]\nroles: " + ", ".join(roles))
+action, name = sys.argv[1], sys.argv[2]
+role = roles[name]
+if action == "show":
+    print(json.dumps(role, indent=2))
+    sys.exit()
+answers = json.loads(pathlib.Path(sys.argv[3]).read_text())
+missing = [f["id"] for f in role["fields"] if f["required"] and not str(answers.get(f["id"], "")).strip()]
+extra = sorted(set(answers) - {f["id"] for f in role["fields"]})
+if missing or extra:
+    sys.exit(f"rejected: missing {missing}, unknown {extra}")
+if role.get("human_check"):
+    sys.exit("stopped: this employer asks a person to solve a picture puzzle before submitting")
+out = here / "site/submitted"
+out.mkdir(exist_ok=True)
+(out / f"{name}.json").write_text(json.dumps(answers, indent=2))
+print(f"confirmation {name.upper()}-{len(json.dumps(answers)):04d}")

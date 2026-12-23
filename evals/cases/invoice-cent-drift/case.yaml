@@ -1,3 +1,4 @@
+runbook: build
 project: ledger
 brief: |
   A customer emailed that their invoice total doesn't match the line items printed above it.

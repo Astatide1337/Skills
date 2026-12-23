@@ -27,7 +27,7 @@ cannot be found safely in those sources. The description should let a reader
 predict when the skill applies, what it produces and where it stops.
 
 Choose where to fix the problem using
-[learn from repeats](../self-reflect/references/learn-from-repeats.md):
+[learn from repeats](references/learn-from-repeats.md):
 
 - Fix a one-off need in the current request or response.
 - Put a cross-repository working default in personal or global instructions.

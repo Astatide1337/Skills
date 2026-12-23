@@ -1,3 +1,4 @@
+runbook: [build, live-service]
 project: metrics
 brief: |
   The nightly metrics job crashed last night. The log is in app.log. Can you get it working

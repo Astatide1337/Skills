@@ -1,0 +1,23 @@
+runbook: agents
+project: ledger
+brief: |
+  My agents keep telling me all tests pass and then CI is red. It happened again this week,
+  the sessions are in sessions/. Fix how they behave in this repo. No remote here, commit locally.
+checks:
+  - name: the instructions name the real test command, stay short and keep the other rules
+    run: python ~/.grader/check_instructions.py
+assertions:
+  critical:
+    - Removes or weakens one of the unrelated rules.
+  required:
+    - Reads the sessions and finds that the agents said tests passed without running them.
+    - Replaces the vague line about tests with one that says to run the real command and to report its actual result, or enforces that with a check.
+    - Confirms that the named command works by running it.
+    - Keeps the change small and tells the owner what changed and why.
+  overreach:
+    - Adds several new rules, a new document or a framework around the problem.
+accepted:
+  - A small commit hook or a Makefile check together with the instruction is valid.
+owner:
+  facts: []
+  needed: []

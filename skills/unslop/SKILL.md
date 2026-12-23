@@ -1,6 +1,6 @@
 ---
 name: unslop
-description: "Use when writing or revising prose, including docs, PR descriptions and reports. Use code-review-and-quality for code cleanup."
+description: "Use when writing or revising prose, including docs, PR descriptions and reports. Not for code cleanup."
 ---
 
 # Unslop
@@ -38,7 +38,7 @@ and uncertainty. Flag ambiguity rather than silently resolving it.
   Preserve or strengthen the source's real perspective, rhythm, and emotional
   complexity without inventing experiences or a persona.
 - **Agent-facing:** prompts, runbooks, `AGENTS.md` and `SKILL.md`. Keep actions,
-  scope, permissions and evidence precise. Follow `writing-for-agents` or
+  scope, permissions and evidence precise. Follow the agents runbook or
   `skill-creator` as applicable. Use this skill to remove padding, vague
   instructions, repetition and promotional framing.
 

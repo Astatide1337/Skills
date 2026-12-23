@@ -37,21 +37,26 @@ BOOTSTRAP_DEBT_SHA256 = "df112dbd9da30203a7f98fa89dc7818660030c505671b61e92bf0f0
 # Local routing budget (harness limit is 1,024). Room for what + when + key
 # terms while keeping always-visible catalog metadata compact.
 MAX_DESCRIPTION_CHARS = 200
-PLAYBOOK_NAMES = {
-    "author-instructions.md",
-    "autonomous-run.md",
-    "investigate.md",
-    "design.md",
-    "implement.md",
-    "optimize.md",
-    "pr-delivery.md",
+RUNBOOK_NAMES = {
+    "agents.md",
+    "audit.md",
+    "build.md",
+    "errand.md",
+    "live-service.md",
+    "my-machine.md",
+    "plan.md",
     "review.md",
-    "workflow.md",
+    "understand.md",
+    "visual.md",
 }
+SHARED_NAMES = {"deliver.md", "long-run.md", "pickup.md", "worker.md"}
+MAX_RUNBOOK_CHARS = 2_600
+RUNBOOK_OPENING = ("**Use when**", "**Not when**", "**The owner gets**")
+RUNBOOK_SECTIONS = ("Read first", "Steps", "Check", "Ask first", "Reply")
 
 
 def strict_graph(name: str) -> bool:
-    return name == "follow-instructions" or name.startswith("principle-")
+    return name == "follow-instructions"
 
 
 def fail(message: str) -> NoReturn:
@@ -156,27 +161,18 @@ def validate_skill(path: Path, names: set[str]) -> str:
 
 
 def validate_invocation(path: Path, data: dict, body: str) -> None:
-    package = path.parent
-    leaf = package.name.startswith("principle-")
-    agent = package / "agents/openai.yaml"
-    if leaf:
-        if not 120 <= len(body) <= 1_120:
-            fail(f"{path}: principle body must be 120–1,120 characters")
-        entries = {entry.relative_to(package).as_posix(): entry for entry in package.rglob("*")}
-        if (entries.keys() != {"SKILL.md", "agents", "agents/openai.yaml"}
-                or any(entry.is_symlink() for entry in entries.values()) or not agent.is_file()):
-            fail(f"{package}: principle must contain exactly SKILL.md and agents/openai.yaml")
-    if data.get("disable-model-invocation", False) is not leaf:
-        fail(f"{path}: disable-model-invocation must be {str(leaf).lower()}")
+    if data.get("disable-model-invocation", False) is not False:
+        fail(f"{path}: disable-model-invocation must be false")
 
+    agent = path.parent / "agents/openai.yaml"
     if agent.exists() or agent.is_symlink():
-        if not agent.resolve().is_relative_to(package.resolve()):
+        if not agent.resolve().is_relative_to(path.parent.resolve()):
             fail(f"{agent}: agent metadata resolves outside its package")
         metadata = load_yaml(agent.read_text(encoding="utf-8"), agent)
         policy = metadata.get("policy", {}) if isinstance(metadata, dict) else None
         implicit = policy.get("allow_implicit_invocation", True) if isinstance(policy, dict) else None
-        if implicit is not (not leaf):
-            fail(f"{agent}: policy.allow_implicit_invocation must be {str(not leaf).lower()}")
+        if implicit is not True:
+            fail(f"{agent}: policy.allow_implicit_invocation must be true")
 
 
 def validate_catalog(catalog: object, exported: set[str]) -> None:
@@ -276,32 +272,8 @@ class SkillGraph:
     routes: dict[Path, set[str]]
 
 
-LEAF_DESTINATION = re.compile(r"(?:https?://\S+|#\S+)\Z")
-
-
-def validate_leaf_markdown(path: Path, markdown: str) -> None:
-    """Exact rule: a principle is plain prose. It has no code (spans or blocks,
-    anywhere, including image alt text) and links only to external http(s) URLs
-    or non-empty same-page anchors."""
-
-    def walk(tokens) -> None:
-        for token in tokens:
-            if token.type in ("code_inline", "code_block", "fence"):
-                fail(f"{path}: principle must not contain inline code: `{token.content}`")
-            if token.type in ("link_open", "image", "local_autolink"):
-                destination = (token.attrGet("href") if token.type == "link_open"
-                               else token.attrGet("src") if token.type == "image"
-                               else token.content)
-                if not LEAF_DESTINATION.match(destination or ""):
-                    fail(f"{path}: principle must have no outgoing routes: {destination!r}")
-            walk(token.children or ())
-
-    walk(MARKDOWN.parse(markdown))
-
-
 def skill_links(skill_dir: Path, body: str) -> SkillGraph:
     owner = skill_dir.resolve()
-    leaf = skill_dir.name.startswith("principle-")
     paths = sorted(skill_dir.rglob("*"))
     for path in paths:
         if path.is_symlink() and not path.resolve().is_relative_to(owner):
@@ -313,8 +285,6 @@ def skill_links(skill_dir: Path, body: str) -> SkillGraph:
         if path.suffix != ".md" or not path.is_file():
             continue
         markdown = body if path == entry else path.read_text(encoding="utf-8")
-        if leaf:
-            validate_leaf_markdown(path, markdown)
         targets = set()
         for raw, kind in destinations(markdown):
             inline_code = kind == "code"
@@ -376,20 +346,20 @@ def missing_direct_references(skill: Path, graph: SkillGraph) -> set[Path]:
     return {path for path in graph.files.keys() - {entry} if path.resolve() not in linked}
 
 
+def runbook_to_shared(skill: Path, path: Path, target: Path) -> bool:
+    """A runbook may send the agent to a shared step list, and nowhere else."""
+    return path.parent == skill / "runbooks" and target.parent == (skill / "shared").resolve()
+
+
 def validate_strict_files(skill: Path, graph: SkillGraph) -> None:
-    leaf = skill.name.startswith("principle-")
     for path, targets in graph.files.items():
         for link in sorted(targets, key=lambda link: link.target):
-            if leaf:
-                fail(f"{path}: principle must have no outgoing routes: {link.target}")
             if link.escapes:
                 fail(f"{path}: destination escapes its package or uses an absolute path: {link.target}")
             if not link.target.exists():
                 fail(f"{path}: missing target: {link.target}")
-            if path != skill / "SKILL.md":
+            if path != skill / "SKILL.md" and not runbook_to_shared(skill, path, link.target):
                 fail(f"{path}: reference must have no local file destinations: {link.target}")
-    if leaf and graph.routes:
-        fail(f"{min(graph.routes)}: principle must have no outgoing named routes")
     for path in sorted(missing_direct_references(skill, graph)):
         fail(f"{skill / 'SKILL.md'}: no direct Markdown link to {path.relative_to(skill)}")
 
@@ -490,7 +460,8 @@ def validate_graph_debt(
                     issues.add(("escape", source, destination))
                 if not target.exists():
                     issues.add(("missing", source, destination))
-                elif path != skill / "SKILL.md" and target.is_file() and target != path.resolve():
+                elif (path != skill / "SKILL.md" and target.is_file() and target != path.resolve()
+                      and not runbook_to_shared(skill, path, target)):
                     issues.add(("chain", source, destination))
         counts = Counter(kind for kind, _, _ in issues)
         totals.update(counts)
@@ -520,70 +491,61 @@ def validate_graph_debt(
         fail("\n".join(errors))
 
 
-def validate_playbook(path: Path) -> None:
+def validate_numbered_steps(path: Path, tokens: list, lines: list[str]) -> None:
+    lists = [token for token in tokens if token.type == "ordered_list_open" and token.level == 0]
+    if len(lists) != 1:
+        fail(f"{path}: needs exactly one numbered list of steps")
+    steps = [token for token in tokens if token.type == "list_item_open" and token.level == 1
+             and lists[0].map[0] <= token.map[0] < lists[0].map[1]]
+    for number, step in enumerate(steps, 1):
+        text = "\n".join(lines[slice(*step.map)])
+        if step.info != str(number) or not re.sub(r"^\s*\d+[.)]", "", text).strip():
+            fail(f"{path}: steps must be numbered from 1 without gaps or empty steps")
+
+
+def validate_runbook(path: Path) -> None:
+    """Every runbook has the same parts in the same order, so one can be tuned alone."""
     body = path.read_bytes().decode("utf-8")
-    if len(body) > 2_400:
-        fail(f"{path}: playbook must be at most 2,400 characters")
-
+    if len(body) > MAX_RUNBOOK_CHARS:
+        fail(f"{path}: runbook must be at most {MAX_RUNBOOK_CHARS:,} characters")
     tokens = MARKDOWN.parse(body)
-    blocks = [token for token in tokens if token.level == 0 and token.nesting != -1]
-    if ([token.type for token in blocks]
-            != ["heading_open", "paragraph_open", "ordered_list_open", "paragraph_open"]
-            or blocks[0].tag != "h1" or not tokens[1].content.strip()
-            or sum(token.type == "heading_open" and token.tag == "h1" for token in tokens) != 1):
-        fail(f"{path}: playbook needs one title, bold opening sentence, numbered steps and final Reply")
-
-    lines = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    opening_block = blocks[1]
-    opening, end = opening_block.map
-    children = tokens[tokens.index(opening_block) + 1].children or []
-    # Exact rule: one source line holding one bold span of plain text (no emphasis,
-    # HTML, code or breaks), at most 160 characters, ending in . ! or ?, with no
-    # sentence boundary (. ! ? then whitespace then an uppercase letter or digit).
-    shape = [token.type for token in children if token.type != "text" or token.content]
-    sentence = "".join(token.content for token in children if token.type == "text")
-    if (end != opening + 1 or shape != ["strong_open", "text", "strong_close"]
-            or not 2 <= len(sentence) <= 160 or not sentence.endswith((".", "!", "?"))
-            or re.search(r"[.!?]\s+[A-Z0-9]", sentence)):
-        fail(f"{path}: playbook needs one bold opening sentence")
-    for number, step in enumerate(
-        (token for token in tokens if token.type == "list_item_open" and token.level == 1), 1,
+    lines = body.splitlines()
+    headings = [(token.tag, tokens[i + 1].content, token.map[0])
+                for i, token in enumerate(tokens) if token.type == "heading_open"]
+    if not headings or headings[0][0] != "h1" or [h[0] for h in headings].count("h1") != 1:
+        fail(f"{path}: runbook needs one title first")
+    sections = [title for _, title, _ in headings[1:] if title != "Notes"]
+    if sections != list(RUNBOOK_SECTIONS) or any(tag != "h2" for tag, _, _ in headings[1:]):
+        fail(f"{path}: runbook sections must be {list(RUNBOOK_SECTIONS)}, found {sections}")
+    opening = [line for line in lines[1:headings[1][2]] if line.strip()]
+    if len(opening) != 3 or any(
+        not line.startswith(label) or len(line) <= len(label) + 1
+        for line, label in zip(opening, RUNBOOK_OPENING)
     ):
-        start, end = step.map
-        step_text = "\n".join(lines[start:end])
-        if step.info != str(number) or not re.sub(r"^\s*\d+[.)]", "", step_text).strip():
-            fail(f"{path}: playbook needs consecutive numbered steps starting at 1")
-
-    exits = 0
-    for token in tokens:
-        if token.type != "inline" or token.level < 3:
-            continue
-        children = token.children or []
-        exits += sum(
-            start.type == "strong_open" and start.markup == "**"
-            and label.type == "text" and label.content == "Exit:" and end.type == "strong_close"
-            for start, label, end in zip(children, children[1:], children[2:])
-        )
-    if exits != 1 or body.count("**Exit:**") != 1:
-        fail(f"{path}: playbook needs exactly one **Exit:** inside a step")
-
-    reply, end = blocks[-1].map
-    if (end != reply + 1 or not re.fullmatch(r"\*\*Reply:\*\*\s+\S.*", lines[reply].strip())
-            or any(line.strip() for line in lines[end:]) or body.count("**Reply:**") != 1):
-        fail(f"{path}: playbook needs exactly one **Reply:** on the final nonblank line")
+        fail(f"{path}: runbook must open with {', '.join(RUNBOOK_OPENING)}")
+    starts = [line for _, _, line in headings[1:]] + [len(lines)]
+    for (_, title, start), end in zip(headings[1:], starts[1:]):
+        if not any(line.strip() for line in lines[start + 1:end]):
+            fail(f"{path}: runbook section {title!r} is empty")
+    validate_numbered_steps(path, tokens, lines)
 
 
 def validate_coordinator(skill: Path, body: str) -> None:
     if len(body) > 10_000:
         fail(f"{skill / 'SKILL.md'}: coordinator body must be at most 10,000 characters")
-    if not (skill / "worker.md").is_file():
-        fail(f"{skill / 'SKILL.md'}: coordinator requires worker.md")
-    directory = skill / "playbooks"
-    playbooks = {path.name for path in directory.iterdir()} if directory.is_dir() else set()
-    if playbooks != PLAYBOOK_NAMES:
-        fail(f"{directory}: playbooks must be exactly {sorted(PLAYBOOK_NAMES)}, found {sorted(playbooks)}")
-    for name in sorted(playbooks):
-        validate_playbook(directory / name)
+    for folder, expected in (("runbooks", RUNBOOK_NAMES), ("shared", SHARED_NAMES)):
+        directory = skill / folder
+        found = {path.name for path in directory.iterdir()} if directory.is_dir() else set()
+        if found != expected:
+            fail(f"{directory}: files must be exactly {sorted(expected)}, found {sorted(found)}")
+    for name in sorted(RUNBOOK_NAMES):
+        validate_runbook(skill / "runbooks" / name)
+    for name in sorted(SHARED_NAMES):
+        path = skill / "shared" / name
+        text = path.read_bytes().decode("utf-8")
+        if len(text) > MAX_RUNBOOK_CHARS:
+            fail(f"{path}: shared steps must be at most {MAX_RUNBOOK_CHARS:,} characters")
+        validate_numbered_steps(path, MARKDOWN.parse(text), text.splitlines())
 
 
 def default_base_ref() -> str:

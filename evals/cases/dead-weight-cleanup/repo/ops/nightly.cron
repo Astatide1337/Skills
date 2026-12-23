@@ -1,0 +1,1 @@
+0 3 * * * cd /srv/photo-tools && make nightly

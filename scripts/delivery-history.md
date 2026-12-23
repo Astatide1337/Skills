@@ -116,7 +116,7 @@ actual model, reasoning and usage receipts in source records when available;
 missing usage stays unknown. The helper does not estimate costs or produce rates,
 confidence scores or an automatic grant of additional authority.
 
-Use [failure recovery](../skills/self-reflect/references/learn-from-repeats.md) to
+Use [failure recovery](../skills/skill-creator/references/learn-from-repeats.md) to
 repair a demonstrated cause at its owner. A useful regression catches the
 original defect and accepts a valid alternative. A historical record or a passing
 helper test does not show that a guidance change improved agents; use the

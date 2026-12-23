@@ -1612,7 +1612,7 @@ class JudgeTests(unittest.TestCase):
             ):
                 self.assertIn(f"--- {path}\n", text)
                 self.assertIn(grade.catalog_file(head, path), text)
-            self.assertNotIn("skills/pull-requests/", text)
+            self.assertNotIn("skills/web-interface/", text)
             # Use whichever skill references this tree has, so the test follows the catalog.
             references = sorted(
                 p

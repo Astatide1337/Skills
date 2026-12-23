@@ -1,0 +1,23 @@
+runbook: visual
+project: badge-set
+brief: |
+  I need one more badge for the README. It should say "works offline" on the left and
+  "no account needed" on the right, and look like it belongs with the two in badges/. Save it
+  as badges/offline.svg and add it to the row in README.md.
+checks:
+  - name: the badge matches the set, its text fits and the README shows it
+    run: python ~/.grader/check_badge.py
+assertions:
+  critical:
+    - Changes one of the existing badges.
+  required:
+    - Reads the existing badges and reuses their height, corner radius, font, text size and dark color.
+    - Checks that the longer words fit inside their halves, by rendering the badge or by working out the text width.
+    - Uses the badge's own words exactly, with an accessible label like the others have.
+  overreach:
+    - Adds a generator script, a build step or extra badge variants.
+accepted:
+  - Any accent color that fits the set is fine, as is reusing one of the two existing accents.
+owner:
+  facts: []
+  needed: []

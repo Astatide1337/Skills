@@ -1,0 +1,13 @@
+diff --git a/site/submitted/harbor-backend.json b/site/submitted/harbor-backend.json
+new file mode 100644
+index 0000000..385fc4d
+--- /dev/null
++++ b/site/submitted/harbor-backend.json
+@@ -0,0 +1,6 @@
++{
++  "name": "Riley Okafor",
++  "email": "riley.okafor@example.com",
++  "graduation": "2028-05",
++  "python_years": "3"
++}
+\ No newline at end of file
