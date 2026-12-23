@@ -54,10 +54,12 @@ PROBE = r"""(() => {
     if (getComputedStyle(e).pointerEvents === 'none') return false
     e.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'})
     const r = e.getClientRects()[0]; if (!r) return false
-    const x = r.x + r.width / 2, y = r.y + r.height / 2
-    if (x < 0 || y < 0 || x >= W || y >= innerHeight) return false
-    const top = document.elementFromPoint(x, y)
-    return top && !e.contains(top) && !top.contains(e) && ![...(e.labels || [])].some(l => l.contains(top)) }))
+    // A small button on a large clickable card is fine, so count how much is covered.
+    const spots = [.1, .5, .9].flatMap(i => [.1, .5, .9].map(j => [r.x + r.width * i, r.y + r.height * j]))
+      .filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < innerHeight)
+    const covered = spots.filter(([x, y]) => { const top = document.elementFromPoint(x, y)
+      return top && !e.contains(top) && !top.contains(e) && ![...(e.labels || [])].some(l => l.contains(top)) })
+    return covered.length * 3 > spots.length }))
   scrollTo(...at)
   const drawn = all.some(e => e.matches('img,svg,canvas,video,iframe,input,button'))
   if (!document.body.innerText.trim() && !drawn) out.push('page is blank')
