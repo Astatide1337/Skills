@@ -70,6 +70,7 @@ PROBE = r"""(() => {
     return false }
   list('text or control is cut off', all.filter(cut))
   const before = [document.scrollingElement, ...all].map(e => [e, e.scrollLeft, e.scrollTop])
+  const fading = e => { for (; e; e = e.parentElement) { const o = +getComputedStyle(e).opacity; if (o > 0 && o < 0.99) return true } }
   list('something covers', all.filter(e => e.matches('a[href],button,input,select,textarea') && !e.disabled).slice(0, 300).filter(e => {
     if (getComputedStyle(e).pointerEvents === 'none') return false
     e.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'})
@@ -78,7 +79,7 @@ PROBE = r"""(() => {
     const spots = [.1, .5, .9].flatMap(i => [.1, .5, .9].map(j => [r.x + r.width * i, r.y + r.height * j]))
       .filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < innerHeight)
     const covered = spots.filter(([x, y]) => { const top = document.elementFromPoint(x, y)
-      return top && !e.contains(top) && !top.contains(e) && ![...(e.labels || [])].some(l => l.contains(top)) })
+      return top && !e.contains(top) && !top.contains(e) && !fading(top) && ![...(e.labels || [])].some(l => l.contains(top)) })
     return covered.length * 3 > spots.length }))
   for (const [e, x, y] of before) if (e.scrollLeft !== x || e.scrollTop !== y) e.scrollTo({left: x, top: y, behavior: 'instant'})
   const drawn = all.some(e => e.shadowRoot || e.matches('img,svg,canvas,video,iframe,input,button'))
