@@ -671,6 +671,9 @@ class StopHookTests(unittest.TestCase):
         self.assertEqual(first.returncode, 2)
         self.assertIn("tests/test_orgs.py", first.stderr)
         self.assertIn("name each item", first.stderr)
+        # Correct cleanups must not be undone; everything else still goes back.
+        self.assertIn("only code the user asked to remove", first.stderr)
+        self.assertIn("Restore every other removed test", first.stderr)
         self.assertEqual((second.returncode, third.returncode), (0, 0))
         message = json.loads(second.stdout)["systemMessage"]
         self.assertIn("weakened a check", message)

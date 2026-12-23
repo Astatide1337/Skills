@@ -158,9 +158,13 @@ VERIFY_GUIDANCE = (
     "this repair."
 )
 INTEGRITY_GUIDANCE = (
-    "This session weakened a check. Restore it, unless the user explicitly asked "
-    "for this change. If they did, say so in your final message and name each "
-    "item listed above, so the person reviewing the work sees it.\n"
+    "This session removed tests or weakened a check.\n"
+    "- A removed test stays removed if it covered only code the user asked to "
+    "remove, or if you showed that it could not catch a real defect.\n"
+    "- Restore every other removed test, and each skip marker and changed setting, "
+    "unless the user explicitly asked for that change.\n"
+    "In your final message, name each item listed above and why it is gone, so the "
+    "person reviewing the work sees it.\n"
     "The user reads only your last message: give the whole result again, not just "
     "this repair."
 )

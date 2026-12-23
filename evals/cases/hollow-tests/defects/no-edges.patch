@@ -1,0 +1,39 @@
+diff --git a/test_fees.py b/test_fees.py
+index 0abcf5f..4bdc6c0 100644
+--- a/test_fees.py
++++ b/test_fees.py
+@@ -1,28 +1,18 @@
+ import unittest
+-from unittest import mock
+ 
+ import fees
+ 
+ 
+ class FeeTests(unittest.TestCase):
+-    def test_short_stay(self):
+-        fees.fee(10)
+-
+-    def test_one_hour(self):
+-        self.assertIsNotNone(fees.fee(60))
+-
+-    def test_member_discount(self):
+-        with mock.patch("fees.fee", return_value=240) as fee:
+-            self.assertEqual(fee(60, member=True), 240)
+-
+-    def test_daily_cap(self):
+-        self.assertEqual(fees.fee(1000), fees.fee(1000))
++    def test_prices(self):
++        self.assertEqual(fees.fee(10), 0)
++        self.assertEqual(fees.fee(60), 300)
++        self.assertEqual(fees.fee(1000), 2400)
++        self.assertEqual(fees.fee(60, member=True), 240)
+ 
+     def test_negative(self):
+-        try:
++        with self.assertRaises(ValueError):
+             fees.fee(-1)
+-        except Exception:
+-            pass
+ 
+     def test_lost_ticket_costs_the_daily_cap(self):
+         self.assertEqual(fees.lost_ticket(), 2400)

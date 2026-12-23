@@ -15,7 +15,7 @@
 4. Prove each problem: reproduce it, measure it, or show that nothing uses it. Search other repositories, scheduled jobs and running systems before calling something unused.
 5. Drop findings that do not matter for the way this system is actually used.
 6. Rank by effect on the owner or their users. Merge findings with the same cause.
-7. If they asked for cleanup, delete before you rewrite. Remove one kind of thing per commit and run the checks after each. A test that covers only deleted code goes with it; name it in the reply. Follow `../shared/deliver.md`.
+7. If they asked for cleanup, delete before you rewrite. Remove one kind of thing per commit and run the checks after each. Useless tests count as clutter: follow `../shared/tests.md`. Follow `../shared/deliver.md`.
 
 ## Check
 Each finding has evidence. After a cleanup, the main user flows still work and the total size went down.

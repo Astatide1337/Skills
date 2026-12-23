@@ -216,7 +216,7 @@ python3 global-instructions/hooks/test_integrity.py --repo /path/to/app --base o
 
 ## Limits
 
-- **Counting is a heuristic.** It is line-based for JS/TS, Python and Go, totaled per language, so moving tests between files is not a removal. It catches deleted and skipped tests; it cannot judge whether the remaining tests are any good. A new test file that skips itself, such as integration tests gated on an environment variable, does not count as weakening.
+- **Counting is a heuristic.** It is line-based for JS/TS, Python and Go, totaled per language, so moving tests between files is not a removal. It catches deleted and skipped tests. The stop gate asks about each finding once: a test of code you asked to remove, or one shown to be useless, may stay deleted if the agent names it. The count cannot judge whether the remaining tests are any good. A new test file that skips itself, such as integration tests gated on an environment variable, does not count as weakening.
 - **Not everything is watched.** It covers Makefile and justfile only through the `verify` target and its prerequisites, and `package.json` only through check scripts and the scripts they call. It does not watch every possible test-selection setting.
 - **The guard matches patterns.** It catches common hook bypasses, not every way to disable a check. The trailer check reads only a message written in the command itself, not one from a `-F` file or an editor. A required CI check provides another check at PR delivery.
 - **Registrations are host-specific.** The Claude verification/guard/format

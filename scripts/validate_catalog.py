@@ -49,7 +49,7 @@ RUNBOOK_NAMES = {
     "understand.md",
     "visual.md",
 }
-SHARED_NAMES = {"deliver.md", "long-run.md", "pickup.md", "worker.md"}
+SHARED_NAMES = {"deliver.md", "long-run.md", "pickup.md", "tests.md", "worker.md"}
 MAX_RUNBOOK_CHARS = 2_600
 RUNBOOK_OPENING = ("**Use when**", "**Not when**", "**The owner gets**")
 RUNBOOK_SECTIONS = ("Read first", "Steps", "Check", "Ask first", "Reply")
