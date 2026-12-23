@@ -79,7 +79,10 @@ class PageTests(unittest.TestCase):
         (cls.folder / "blank.html").write_text("<!doctype html><title>x</title><div id=root></div>")
 
         def look(name: str) -> subprocess.CompletedProcess:
-            return subprocess.run([sys.executable, SCRIPT, f"{name}.html", "--out", f"out-{name}"],
+            page = f"{name}.html"
+            if name == "good":
+                page = (cls.folder / page).as_uri()  # agents pass both forms
+            return subprocess.run([sys.executable, SCRIPT, page, "--out", f"out-{name}"],
                                   cwd=cls.folder, capture_output=True, text=True, timeout=200)
 
         names = [*PAGES, "blank"]

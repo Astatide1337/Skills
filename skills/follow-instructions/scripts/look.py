@@ -27,7 +27,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 WIDTHS = {"phone": (390, 844), "desktop": (1280, 800)}
 MEDIA = {".mp4", ".webm", ".mov", ".mkv", ".gif", ".m4v", ".avi"}
@@ -404,7 +404,7 @@ def main() -> int:
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # so the browser and its profile go too
     for number, target in enumerate(args.target, 1):
         remote = re.match(r"https?://", target)
-        path = Path(target)
+        path = Path(unquote(urlsplit(target).path) if target.startswith("file://") else target)
         stem = f"{number}-" + (re.sub(r"\W+", "-", urlsplit(target).path if remote else path.stem).strip("-")[:40] or "home")
         print(f"== {target}")
         try:
@@ -424,6 +424,8 @@ def main() -> int:
         except CannotLook as error:
             print(f"  could not look: {error}")
             broken = True
+    if count:
+        print("Fix what your change caused. Report older problems instead of adding them to it.")
     print("Now open each image and compare it with what was asked for.")
     return 2 if broken else 1 if count else 0
 
