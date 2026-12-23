@@ -520,7 +520,10 @@ class ManagedInstallTests(unittest.TestCase):
                 return {event: groups[0]["hooks"][0]["command"] for event, groups in hooks.items()}
 
             self.assertEqual(commands(codex), commands(claude))
-            self.assertEqual(set(codex), {"SessionStart", "PreToolUse", "PostToolUse", "Stop"})
+            self.assertEqual(
+                set(codex),
+                {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"},
+            )
             script = commands(codex)["Stop"].split()[1]
             bundle = (root / script.lstrip("/")).parent
             self.assertTrue((bundle / "agent_gates.py").is_file())
