@@ -39,5 +39,7 @@ Start with the result in one plain sentence. Then how you checked it, what is st
 
 - [Pick up](shared/pickup.md): when the request continues earlier work or another session.
 - [Deliver](shared/deliver.md): when code or configuration ships through a PR or MR.
+- [Tests](shared/tests.md): when you add, change or delete tests.
+- [Break rules](scripts/break_rules.py): lists the mistakes in Python code that no test would notice. The tests page says how to run it.
 - [Long run](shared/long-run.md): when the work lasts over 30 minutes, runs unattended or uses workers.
 - [Worker](shared/worker.md): when another agent gave you this task. Follow it instead of a runbook.

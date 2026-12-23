@@ -158,9 +158,13 @@ VERIFY_GUIDANCE = (
     "this repair."
 )
 INTEGRITY_GUIDANCE = (
-    "This session weakened a check. Restore it, unless the user explicitly asked "
-    "for this change. If they did, say so in your final message and name each "
-    "item listed above, so the person reviewing the work sees it.\n"
+    "This session removed tests or weakened a check.\n"
+    "- A removed test stays removed if it covered only code the user asked to "
+    "remove, or if you showed that it could not catch a real defect.\n"
+    "- Restore every other removed test, and each skip marker and changed setting, "
+    "unless the user explicitly asked for that change.\n"
+    "In your final message, name each item listed above and why it is gone, so the "
+    "person reviewing the work sees it.\n"
     "The user reads only your last message: give the whole result again, not just "
     "this repair."
 )
@@ -646,7 +650,7 @@ def runbook_table(skill: Path) -> str:
     """The router's own text, with paths the agent can open from any directory."""
     text = (skill / "SKILL.md").read_text(encoding="utf-8")
     body = re.sub(r"\A---\n.*?\n---\n", "", text, count=1, flags=re.DOTALL).strip()
-    return re.sub(r"\[([^\]]+)\]\(((?:runbooks|shared)/[^)]+)\)", rf"\1: `{skill}/\2`", body)
+    return re.sub(r"\[([^\]]+)\]\(((?:runbooks|shared|scripts)/[^)]+)\)", rf"\1: `{skill}/\2`", body)
 
 
 def runbooks_read(command: str, cwd: str) -> list[str]:

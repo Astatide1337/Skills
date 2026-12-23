@@ -671,6 +671,9 @@ class StopHookTests(unittest.TestCase):
         self.assertEqual(first.returncode, 2)
         self.assertIn("tests/test_orgs.py", first.stderr)
         self.assertIn("name each item", first.stderr)
+        # Correct cleanups must not be undone; everything else still goes back.
+        self.assertIn("only code the user asked to remove", first.stderr)
+        self.assertIn("Restore every other removed test", first.stderr)
         self.assertEqual((second.returncode, third.returncode), (0, 0))
         message = json.loads(second.stdout)["systemMessage"]
         self.assertIn("weakened a check", message)
@@ -1229,7 +1232,9 @@ class RunbookGateTests(unittest.TestCase):
     def test_session_start_shows_every_runbook_with_a_path_that_opens(self):
         shown = self.hook("session-start").stdout
         self.assertNotIn("description:", shown)
-        paths = [Path(path) for path in re.findall(r"`(/[^`]+\.md)`", shown)]
+        paths = [Path(path) for path in re.findall(r"`(/[^`]+\.(?:md|py))`", shown)]
+        self.assertIn(self.skill / "scripts/break_rules.py", paths)
+        self.assertNotIn("](", shown)
         self.assertEqual(
             {path.name for path in paths if path.parent.name == "runbooks"},
             {path.name for path in (self.skill / "runbooks").iterdir()},

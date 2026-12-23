@@ -72,6 +72,7 @@ Every runbook has the same parts: when to use it, what the owner gets, what to
 read first, the steps, the check, what to ask first and how to reply. Shared
 steps for [delivery](skills/follow-instructions/shared/deliver.md),
 [picking up earlier work](skills/follow-instructions/shared/pickup.md),
+[useful tests](skills/follow-instructions/shared/tests.md),
 [long runs](skills/follow-instructions/shared/long-run.md) and
 [workers](skills/follow-instructions/shared/worker.md) live once in `shared/`.
 
