@@ -7,7 +7,7 @@
 ## Read first
 - The idea in the owner's words, including the asides.
 - Every link, video, repository or example they gave. Note what you took from each.
-- What already exists: their earlier attempts, and ready-made tools that do most of it.
+- What already exists: the code and how it is really used, their earlier attempts, and ready-made tools that do most of it.
 
 ## Steps
 1. Restate the idea: who it is for, what changes for them, and what done looks like.

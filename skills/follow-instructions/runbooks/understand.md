@@ -5,11 +5,12 @@
 **The owner gets** a direct answer they can trust and act on.
 
 ## Read first
+- The exact thing the owner named: the whole video, page, file or session, not a summary of it.
 - The current source: the running system, the fetched branch, the issue tracker, the official docs.
 - The owner's own records: the brain, earlier sessions, past fixes. Treat them as leads and check them.
 
 ## Steps
-1. Work out what the owner will decide with the answer. Answer that.
+1. Work out what the owner will decide with the answer. Answer that, and do the research yourself instead of assigning it to them.
 2. Go to the source and follow one real example through it: one request, record or release.
 3. Check the answer a second way: run it, query it, or find a second source. For products, prices, models and versions, use a source from this month.
 4. For "is this still needed" or "is it done", test the behavior. A closed issue or merged MR does not prove it.

@@ -14,9 +14,9 @@
 3. Look for a known fix for this exact version before inventing one.
 4. Save the current config before you change it. Never touch browser profiles, encrypted volumes or personal files without a copy.
 5. Change one thing at a time, in the program's own settings where possible. Avoid wrapper scripts and background services.
-6. Do not close or restart a program the owner is using. Do the rest, then tell them when to restart it.
+6. Before you stop a service, find out what depends on it. Do not cut the network, or close a program the owner is using. Do the rest, then tell them when to restart it.
 7. Before a long build or download, check free memory and disk, and cap what it may use.
-8. Try it the way the owner uses it. For something visual, look at a screenshot. For a phone or TV, read the state from the device itself.
+8. Try it the way the owner uses it, in the same app and account. A log line or a clean config is not the same as it working. For something visual, look at a screenshot. For a phone or TV, read the state from the device itself.
 9. Remove what you downloaded and undo the attempts that did not help.
 
 ## Check

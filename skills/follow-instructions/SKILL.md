@@ -28,7 +28,7 @@ Choose by the result, not by the first verb. "Why does login fail?" is a complai
 2. **Decide instead of asking.** Look it up, or take the option that is easiest to undo and say so in the reply. Ask only for the items under the runbook's "Ask first", all in one message, and keep working on the rest.
 3. **Try the risky part first.** Before a long build, download or batch, prove on one small real piece that the approach works.
 4. **Keep going.** A failing command, a missing tool or an expired login is the next step. After two failures of the same approach, test the assumption behind it before a third try.
-5. **Check the real thing before you say it works.** Run, open, click or call it the way the owner will, after the last change. Tests, a 200 response and reading code are supporting evidence. Say "running", "sent" or "fixed" only about something you looked at just now.
+5. **Check the real thing before you say it works.** Run, open, click or call it the way the owner will, after the last change. Tests, a 200 response and reading code are supporting evidence. Say "running", "sent" or "fixed" only about something you looked at just now, and call a cause a guess until a check has shown it. Measure against the number the owner gave, if they gave one.
 6. **Do the smallest thing that fully works.** No extra files, options, layers, documents or review rounds.
 
 ## Reply

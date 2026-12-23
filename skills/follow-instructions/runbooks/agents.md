@@ -16,7 +16,7 @@
 5. Run the case at least three times with and without the change, on the models the owner uses. Run the runbook's other cases too.
 6. Keep the change only if the failure rate drops and nothing else gets worse.
 7. When copying someone else's idea, name the failure of ours it fixes. If there is none, leave it out.
-8. Follow `../shared/deliver.md`, then install the merged version on every machine that uses it.
+8. Follow `../shared/deliver.md`, install the merged version on every machine that uses it, and see it work in a fresh session of the app the owner uses.
 
 ## Check
 Before and after results from the same cases. The installed copy on each machine matches the merged one.

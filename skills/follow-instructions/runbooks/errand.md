@@ -10,9 +10,9 @@
 - Which browser and profile is signed in and free to use.
 
 ## Steps
-1. Write what finished looks like, with a number: "confirmation page for five roles".
+1. Write what finished looks like, with a number: "confirmation page for five roles". Check first that each item can count: open, eligible, not done before, tracking works.
 2. Do one complete item from start to finish. Time it and note where it stuck.
-3. Fix what slowed it down, then do the rest. After each item, record its result and link.
+3. Fix what slowed it down, such as filling fields one by one, then do the rest. After each item, record its result and link.
 4. Look up a missing answer in the owner's files and email. Leave an optional field blank rather than guess.
 5. Before submitting, read the whole form back against the owner's facts.
 6. If a site asks for a human check, leave that step ready for the owner and continue with other items.

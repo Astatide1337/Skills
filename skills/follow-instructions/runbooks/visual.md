@@ -7,13 +7,13 @@
 ## Read first
 - The reference they gave. Open it. For video, step through the frames and the audio. Write down its layout, type, colors, spacing, motion and pacing with real values.
 - With no reference, find two or three made by people for the same purpose and choose one.
-- The existing product's fonts, colors and components.
+- The existing product's fonts, colors and components, and its official style guide. Check product claims against the real product.
 
 ## Steps
 1. Separate what to copy (style, structure, motion) from what to keep (the owner's content and assets).
 2. Make one small real piece first: one screen, or five seconds. Render it.
 3. Put your render beside the reference and look at both. List the differences, fix the biggest, and repeat until the rest are deliberate.
-4. Build the rest from that piece.
+4. Build the rest from that piece. If a render hangs or breaks, reproduce it on the shortest part that fails.
 5. Look at the whole result at full size: every page at phone and desktop width, video played at normal speed with sound, every loop point.
 6. Check the words too. Use `skill:unslop` for copy and narration.
 7. When the owner gives feedback, change that and leave alone what they already liked.

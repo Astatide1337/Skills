@@ -14,7 +14,7 @@
 2. If people are affected, restore service with the smallest step you can undo, such as a rollback. Then find the cause.
 3. Follow the request inward one hop at a time: DNS, certificate, route, login, pod, app, database. Stop at the first hop that is wrong.
 4. Prove the cause by predicting something you have not looked at yet, then looking.
-5. Before you change stored data, credentials or a database, use `skill:production-safety` and confirm a backup you can restore.
+5. Before you stop, move or reconfigure something, list what else uses it. Issue a certificate before you switch DNS. Keep a new page or service private unless the request says public. Before you change stored data, credentials or a database, use `skill:production-safety` and confirm a backup you can restore.
 6. Fix it in the configuration repository so the next sync keeps it. Match how the neighboring service is set up.
 7. Follow `../shared/deliver.md` and watch the rollout finish.
 8. Repeat step 1 as a user. For login problems, complete a real login.

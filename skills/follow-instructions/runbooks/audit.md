@@ -11,7 +11,7 @@
 ## Steps
 1. Write down what counts as a problem here: broken behavior, wasted money or time, risk, or clutter. Fix the list of areas and do not widen it later.
 2. Use the product as a user before reading its code.
-3. Work through every area. Say which you skipped.
+3. Work through every area to the end, and say which you skipped. Before a check that runs over many items, try it on three.
 4. Prove each problem: reproduce it, measure it, or show that nothing uses it. Search other repositories, scheduled jobs and running systems before calling something unused.
 5. Drop findings that do not matter for the way this system is actually used.
 6. Rank by effect on the owner or their users. Merge findings with the same cause.
