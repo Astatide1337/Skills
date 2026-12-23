@@ -8,6 +8,8 @@ Subcommands, each reading the hook's JSON from stdin:
   guard          before a tool runs: snapshot the repository it will touch,
                  refuse hook bypasses and edits to the gates themselves, and
                  hold the first action until the agent has opened a runbook
+  prompt         on each later message: name the open runbook, so the agent
+                 opens another when the request moves to other work
   format         after an edit: format the file with the project's formatter
   stop           before the agent stops: for every repository changed this
                  session, run the test-integrity check and the verify command
@@ -45,6 +47,8 @@ import test_integrity
 MAX_FAILED_STOPS = 3
 # After this many refusals the agent may go on, so a broken install cannot trap it.
 MAX_RUNBOOK_ASKS = 3
+# Under these the project stays as it is, so an edit means the work has changed.
+READ_ONLY_RUNBOOKS = {"runbooks/understand", "runbooks/plan", "runbooks/review"}
 RUNBOOK_FILE = re.compile(r"(?:^|/)(runbooks/[a-z-]+|shared/worker)\.md$")
 RUNBOOK_READ = re.compile(
     r"\b(?:cat|sed|head|less|bat|nl|awk|rg|grep)\b[^|;&\n]*?"
@@ -182,6 +186,7 @@ def default_state() -> dict:
         "resources": {},
         "runbook": "",
         "runbook_asks": 0,
+        "runbook_switches": [],
     }
 
 
@@ -640,12 +645,13 @@ def runbook_table(skill: Path) -> str:
 
 
 def opened_runbook(payload: dict) -> str:
-    """The runbook this call or an earlier one in the transcript opens, or ""."""
+    """The runbook opened last, by this call or earlier in the transcript, or ""."""
     tool_input = payload.get("tool_input") or {}
     if payload.get("tool_name") == "Bash":
         found = RUNBOOK_READ.search(str(tool_input.get("command", "")))
         if found:
             return found[1]
+    last = ""
     try:
         with open(str(payload.get("transcript_path")), encoding="utf-8") as handle:
             for line in handle:
@@ -654,32 +660,66 @@ def opened_runbook(payload: dict) -> str:
                 message = json.loads(line).get("message")
                 content = message.get("content") if isinstance(message, dict) else None
                 for block in content if isinstance(content, list) else []:
-                    if isinstance(block, dict) and block.get("name") == "Read":
-                        path = str((block.get("input") or {}).get("file_path", ""))
-                        if found := RUNBOOK_FILE.search(path):
-                            return found[1]
+                    if not isinstance(block, dict) or block.get("type") != "tool_use":
+                        continue
+                    used = block.get("input") or {}
+                    found = (
+                        RUNBOOK_FILE.search(str(used.get("file_path", "")))
+                        if block.get("name") == "Read"
+                        else RUNBOOK_READ.search(str(used.get("command", "")))
+                    )
+                    last = found[1] if found else last
     except (OSError, ValueError, AttributeError):
         pass
-    return ""
+    return last
 
 
-def runbook_reason(payload: dict, state: dict) -> str | None:
-    """Why this call must wait: the agent has not opened a runbook yet."""
+def runbook_reason(payload: dict, state: dict, files: list[Path]) -> str | None:
+    """Why this call must wait: no runbook is open, or an edit does not fit the open one."""
     # A subagent works from its parent's brief, and the parent opened the runbook.
-    if state["runbook"] or payload.get("agent_id"):
-        return None
-    skill = runbook_skill()
+    skill = None if payload.get("agent_id") else runbook_skill()
     if skill is None:
         return None
-    state["runbook"] = opened_runbook(payload)
-    if state["runbook"] or state["runbook_asks"] >= MAX_RUNBOOK_ASKS:
-        return None
-    state["runbook_asks"] += 1
-    return (
-        "Open a runbook first. Read exactly one of these files, name it in your next "
-        "message, then repeat this call if its steps still call for it.\n\n"
-        + runbook_table(skill)
-    )
+    # Read the transcript only when the answer can matter; it may be large.
+    edits = any(file.suffix != ".html" and repo_root(file) for file in files)
+    opens = RUNBOOK_READ.search(str((payload.get("tool_input") or {}).get("command", "")))
+    if not state["runbook"] or edits or opens:
+        state["runbook"] = opened_runbook(payload) or state["runbook"]
+    if not state["runbook"]:
+        if state["runbook_asks"] >= MAX_RUNBOOK_ASKS:
+            return None
+        state["runbook_asks"] += 1
+        return (
+            "Open a runbook first. Read exactly one of these files, name it in your next "
+            "message, then repeat this call if its steps still call for it.\n\n"
+            + runbook_table(skill)
+        )
+    name = state["runbook"]
+    if edits and name in READ_ONLY_RUNBOOKS and name not in state["runbook_switches"]:
+        state["runbook_switches"].append(name)
+        return (
+            f"You are working from {name}.md, which changes nothing in the project. If the "
+            f"owner now wants this change, open the runbook for it in {skill}/runbooks/, name "
+            "it, and repeat the edit. If they did not ask for a change, do not make it. This "
+            "is said once."
+        )
+    return None
+
+
+def handle_prompt(payload: dict) -> int:
+    """Remind the agent which runbook is open when the owner sends another message."""
+    session = session_id(payload)
+    state = load_state(session)
+    skill = None if payload.get("agent_id") else runbook_skill()
+    if skill is None:
+        return 0
+    name = opened_runbook(payload) or state["runbook"]
+    if name.startswith("runbooks/"):
+        print(
+            f"Open runbook: {name.removeprefix('runbooks/')}. If this message asks for a "
+            f"different result, first open the matching file in {skill}/runbooks/ and name it."
+        )
+    return 0
 
 
 def handle_guard(payload: dict) -> int:
@@ -713,10 +753,11 @@ def handle_guard(payload: dict) -> int:
             reason = (
                 "agent gate state and Claude Code hook settings are not agent-editable"
             )
-    before = (state["runbook"], state["runbook_asks"])
-    waiting = None if reason else runbook_reason(payload, state)
+    before = json.dumps([state["runbook"], state["runbook_asks"], state["runbook_switches"]])
+    waiting = None if reason else runbook_reason(payload, state, edited_files(payload))
     recorded = any([record_start(state, repo_root(target)) for target in targets])
-    if recorded or before != (state["runbook"], state["runbook_asks"]):
+    after = json.dumps([state["runbook"], state["runbook_asks"], state["runbook_switches"]])
+    if recorded or before != after:
         save_state(session, state)
     if waiting:
         print(waiting, file=sys.stderr)
@@ -1029,6 +1070,7 @@ def handle_choice_guard(payload: dict, command: list[str]) -> int:
 
 HANDLERS = {
     "session-start": handle_session_start,
+    "prompt": handle_prompt,
     "guard": handle_guard,
     "format": handle_format,
     "stop": handle_stop,

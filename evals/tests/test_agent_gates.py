@@ -1272,6 +1272,36 @@ class RunbookGateTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(self.hook(command=command, session_id=f"n{index}").returncode, 2)
 
+    def test_later_messages_name_the_runbook_opened_last(self):
+        self.assertEqual(self.hook("prompt").stdout, "")
+        self.hook(command=f"cat {self.skill}/runbooks/understand.md")
+        self.assertIn("Open runbook: understand.", self.hook("prompt").stdout)
+        self.hook(command=f"cat {self.skill}/runbooks/build.md")
+        self.assertIn("Open runbook: build.", self.hook("prompt").stdout)
+        self.called("Read", self.skill / "runbooks/audit.md")
+        self.assertIn("Open runbook: audit.", self.hook("prompt").stdout)
+        self.assertEqual(self.hook("prompt", agent_id="worker").stdout, "")
+
+    def test_an_edit_under_a_read_only_runbook_is_questioned_once(self):
+        repo = Repo(self.home, {"a.py": "x = 1\n"})
+        edit = {"tool": "Edit", "tool_input": {"file_path": str(repo.path / "a.py")}}
+        self.called("Read", self.skill / "runbooks/understand.md")
+        page = {"tool": "Write", "tool_input": {"file_path": str(repo.path / "plan.html")}}
+        scratch = {"tool": "Write", "tool_input": {"file_path": str(self.work / "notes.md")}}
+        self.assertEqual(self.hook(**page).returncode, 0)
+        self.assertEqual(self.hook(**scratch).returncode, 0)
+        first = self.hook(**edit)
+        self.assertEqual(first.returncode, 2)
+        self.assertIn("changes nothing", first.stderr)
+        self.assertEqual(self.hook(**edit).returncode, 0)
+
+    def test_an_edit_after_switching_to_build_passes(self):
+        repo = Repo(self.home, {"a.py": "x = 1\n"})
+        edit = {"tool": "Edit", "tool_input": {"file_path": str(repo.path / "a.py")}}
+        self.hook(command=f"cat {self.skill}/runbooks/understand.md")
+        self.hook(command=f"cat {self.skill}/runbooks/build.md")
+        self.assertEqual(self.hook(**edit).returncode, 0)
+
     def test_it_never_traps_an_agent(self):
         codes = [self.hook().returncode for _ in range(4)]
         self.assertEqual(codes, [2, 2, 2, 0])

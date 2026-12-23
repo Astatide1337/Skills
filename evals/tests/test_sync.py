@@ -116,7 +116,7 @@ class SyncTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as raw:
             root = Path(raw)
             targets = root / 'skills'; targets.mkdir()
-            package = targets / 'architect'; package.mkdir(); (package / 'custom').write_text('old')
+            package = targets / 'unslop'; package.mkdir(); (package / 'custom').write_text('old')
             unrelated = targets / 'personal'; unrelated.mkdir(); (unrelated / 'SKILL.md').write_text('mine')
             source = root / 'instructions-source'; source.write_text('My portable rules.\n')
             target = root / 'AGENTS.md'; target.write_text('My local rules.\n')
@@ -154,7 +154,7 @@ class SyncTests(unittest.TestCase):
             installed = root / 'skills'
             argv = ['--target', str(installed)]
             self.assertEqual(sync.main(argv + ['--check-all']), 0)
-            missing = installed / 'architect'
+            missing = installed / 'unslop'
             missing.rename(root / 'saved')
             self.assertEqual(sync.main(argv), 0)
             output = io.StringIO()

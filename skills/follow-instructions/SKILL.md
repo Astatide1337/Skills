@@ -7,20 +7,20 @@ description: "Picks the runbook for a request. Use at the start of every task: c
 
 Before you do anything else, pick one runbook, open the file and work its steps in order. Name it in the first line of your first message, like "Runbook: build", so the owner can correct the choice.
 
-| What the owner will have at the end | Runbook |
+| What the owner wants in the end | Runbook |
 |---|---|
-| Only an answer, on any topic, and nothing changed: "is it really fixed?", "how does this work?", "which should I buy?" | [understand](runbooks/understand.md) |
-| A visual or audio result judged by eye or ear: page design, video, GIF, sound, image, 3D model | [visual](runbooks/visual.md) |
-| Agents that behave differently: skills, runbooks, `AGENTS.md`, prompts, hooks, bots, agent tools | [agents](runbooks/agents.md) |
-| A verdict on one change, document or app that someone already made | [review](runbooks/review.md) |
-| A list of what is wrong across a whole repository, product or setup, or a cleanup of it | [audit](runbooks/audit.md) |
-| A site, login, deploy, alert, cluster, bot host or VM that works again or is set up | [live-service](runbooks/live-service.md) |
-| Their own laptop, desktop app, phone, TV or home network working the way they want | [my-machine](runbooks/my-machine.md) |
-| Something done in a website or account: applications, email, forms, bookings, rewards | [errand](runbooks/errand.md) |
-| Changed code or text in a repository: feature, bug fix, issue, refactor, rewrite, new project | [build](runbooks/build.md) |
-| A decision or a plan for something not built yet | [plan](runbooks/plan.md) |
+| Agents that work better: skills, runbooks, `AGENTS.md`, prompts, hooks, bots, agent tools. Includes research, audits and reviews about agents | [agents](runbooks/agents.md) |
+| Something done in a website or account: job applications, resume, email, forms, courses, bookings, rewards | [errand](runbooks/errand.md) |
+| Their own laptop, desktop app, phone, TV or home network working the way they want. Includes "what is using my disk?" | [my-machine](runbooks/my-machine.md) |
+| A site, login, deploy, alert, cluster, bot host or VM that works, moves or is set up | [live-service](runbooks/live-service.md) |
+| Something judged by eye or ear: page design, video, GIF, sound, image, 3D model | [visual](runbooks/visual.md) |
+| A verdict on one change, document or app that already exists | [review](runbooks/review.md) |
+| A list of what is wrong across a whole repository or product, or a cleanup of it | [audit](runbooks/audit.md) |
+| Changed code or text in a repository: feature, bug fix, issue, refactor, new project. Includes "plan it and build it" | [build](runbooks/build.md) |
+| Only a plan or a decision, for something that is not to be built yet | [plan](runbooks/plan.md) |
+| Only an answer, with nothing to fix or change: "is issue 12 really fixed?", "how does this work?" | [understand](runbooks/understand.md) |
 
-Choose by the result, not by the first verb. "Why does login fail?" is a complaint that ends in a working login, so it is live-service. When two rows fit, take the higher one. When the request moves on to a different result, open that runbook and name it.
+Choose by the result, not by the first verb. "Look into why login fails" ends in a working login, so it is live-service. But a question that ends in a decision or a message to someone is understand, whatever system it is about. When two rows fit, take the higher one. When the request moves on to a different result, open that runbook and name it.
 
 ## Rules in every runbook
 
