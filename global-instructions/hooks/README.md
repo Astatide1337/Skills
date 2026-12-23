@@ -22,8 +22,8 @@ all agent actions safe or prove that every requested outcome is complete.
 
 ### The runbook gate
 
-- **What it does.** The session starts with the table from the installed `follow-instructions` skill in context. Until the agent opens one `runbooks/*.md` file, or `shared/worker.md` for delegated work, the guard refuses its shell commands and edits and shows the table again. Listing or naming the files does not count.
-- **When the work changes.** Each later message comes with one line naming the open runbook, so the agent opens another when the request moves on. The first edit to a project file under `understand`, `plan` or `review` is refused once with the same advice.
+- **What it does.** The session starts with the table from the installed `follow-instructions` skill in context. Until the agent opens one `runbooks/*.md` file, or `shared/worker.md` for delegated work, the guard refuses its shell commands and edits and shows the table again. Listing, naming or searching the files does not count, and neither does a project's own `runbooks/` folder.
+- **When the work changes.** Each later message comes with one line naming the open runbook, so the agent opens another when the request moves on. The first edit to a project file under `understand`, `plan` or `review` is refused once with the same advice. An HTML page under `plan` is allowed, because that is how a plan is delivered.
 - **It cannot trap an agent.** After 3 refusals the session continues without a runbook.
 - **Who it skips.** Subagents, which work from their parent's brief, machines where the installed skill has no runbooks, and sessions with `AGENT_GATES_RUNBOOK=off`, for scripted runs that need no routing.
 - **What it does not do.** It cannot tell whether the agent chose the right runbook or followed it. The evals measure that.

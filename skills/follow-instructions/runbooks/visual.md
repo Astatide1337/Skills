@@ -22,7 +22,7 @@
 You looked at the final file yourself, beside the reference. Nothing overlaps, is cropped, stutters or falls back to a default style.
 
 ## Ask first
-Before spending money on assets. If two directions are both plausible, render both small and show them.
+Nothing by default. If two directions are both plausible, render both small and show them.
 
 ## Reply
 Show the result first: the image, the clip or the link. Then one or two sentences on what you matched and what you changed.

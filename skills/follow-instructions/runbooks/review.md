@@ -24,7 +24,7 @@
 Every bug has steps that reproduce it. Every feature in the description was tried or is listed as not tried.
 
 ## Ask first
-Before changing or pushing to a coworker's branch. Post comments only when the request asks for that, then look at how they appear on the page.
+Before changing or pushing to a coworker's branch. Post comments only when the request asks for that. Start each with `> <model>, responding on behalf of Soham.`, then look at how it appears on the page.
 
 ## Reply
 Merge, merge after fixes, or do not merge. Then the findings that must be fixed, then what you tried. Leave out style points and anything CI already covers.

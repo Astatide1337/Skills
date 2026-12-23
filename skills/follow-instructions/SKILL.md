@@ -9,11 +9,11 @@ Before you do anything else, pick one runbook, open the file and work its steps 
 
 | What the owner wants in the end | Runbook |
 |---|---|
-| Agents that work better: skills, runbooks, `AGENTS.md`, prompts, hooks, bots, agent tools. Includes research, audits and reviews about agents | [agents](runbooks/agents.md) |
+| Agents that work or behave better, also in one repository: skills, runbooks, `AGENTS.md`, prompts, hooks, bots, agent tools. Includes research, audits and reviews about agents | [agents](runbooks/agents.md) |
 | Something done in a website or account: job applications, resume, email, forms, courses, bookings, rewards | [errand](runbooks/errand.md) |
 | Their own laptop, desktop app, phone, TV or home network working the way they want. Includes "what is using my disk?" | [my-machine](runbooks/my-machine.md) |
 | A site, login, deploy, alert, cluster, bot host or VM that works, moves or is set up | [live-service](runbooks/live-service.md) |
-| Something judged by eye or ear: page design, video, GIF, sound, image, 3D model | [visual](runbooks/visual.md) |
+| Something judged by eye or ear: page design, video, GIF, sound, image, icon, 3D model. Also when the file belongs in a repository | [visual](runbooks/visual.md) |
 | A verdict on one change, document or app that already exists | [review](runbooks/review.md) |
 | A list of what is wrong across a whole repository or product, or a cleanup of it | [audit](runbooks/audit.md) |
 | Changed code or text in a repository: feature, bug fix, issue, refactor, new project. Includes "plan it and build it" | [build](runbooks/build.md) |

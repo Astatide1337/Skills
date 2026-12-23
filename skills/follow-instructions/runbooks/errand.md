@@ -23,7 +23,7 @@
 You saw a confirmation page, an email or a changed balance for each item after submitting.
 
 ## Ask first
-Before paying, accepting a contract, or sending a personal message the request did not cover.
+Before a payment the request does not need, accepting a contract, or sending a personal message the request did not cover.
 
 ## Reply
 How many are done, a list with links, and which ones need the owner and why.

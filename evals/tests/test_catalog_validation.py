@@ -627,6 +627,9 @@ class CoordinatorShapeTests(unittest.TestCase):
             (self.skill / folder).mkdir(parents=True)
             for name in names:
                 (self.skill / folder / name).write_text(text)
+        (self.skill / "SKILL.md").write_text(
+            "".join(f"| Work | [x](runbooks/{name}) |\n" for name in sorted(RUNBOOK_NAMES))
+        )
         self.path = self.skill / "runbooks/build.md"
 
     def test_coordinator_body_budget(self):
@@ -652,6 +655,18 @@ class CoordinatorShapeTests(unittest.TestCase):
                     validate_coordinator(self.skill, "")
                 path.write_text(text)
                 validate_coordinator(self.skill, "")
+
+    def test_the_table_and_the_steps_name_only_files_that_exist(self):
+        router = self.skill / "SKILL.md"
+        text = router.read_text()
+        router.write_text(text.replace("(runbooks/build.md)", "(runbooks/plan.md)"))
+        with self.assertRaisesRegex(ValueError, "exactly one row for runbooks/build.md"):
+            validate_coordinator(self.skill, "")
+        router.write_text(text)
+        path = self.skill / "runbooks/build.md"
+        path.write_text(path.read_text().replace("## Reply\n", "## Reply\nSee `../shared/gone.md`.\n"))
+        with self.assertRaisesRegex(ValueError, "shared/gone.md, which does not exist"):
+            validate_coordinator(self.skill, "")
 
     def test_shared_steps_have_the_same_budget_and_numbering(self):
         path = self.skill / "shared/deliver.md"

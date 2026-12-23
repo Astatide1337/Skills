@@ -11,8 +11,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from io import StringIO
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
@@ -1251,6 +1253,9 @@ class RunbookGateTests(unittest.TestCase):
             f'cat "{self.skill}/runbooks/build.md"',
             "cd ~/.agents/skills/follow-instructions && cat runbooks/build.md",
             f"cat {self.skill}/shared/worker.md",
+            f"cd {self.skill}/runbooks && cat build.md",
+            f"bash -lc 'cat {self.skill}/runbooks/build.md && pwd'",
+            f"pwd\ntail -n 40 {self.skill}/runbooks/build.md",
         )):
             with self.subTest(command=command):
                 session = f"shell-{index}"
@@ -1271,6 +1276,13 @@ class RunbookGateTests(unittest.TestCase):
             "echo runbooks/build.md",
             f"cat {self.skill}/SKILL.md",
             f"cat notes.md; ls {self.skill}/runbooks/build.md",
+            "cat docs/runbooks/failover.md",
+            f"cat {self.skill}/runbooks/nope.md",
+            f"grep -l foo {self.skill}/runbooks/build.md",
+            f"find . -name '*.md' | grep {self.skill}/runbooks/build.md",
+            f"echo cat {self.skill}/runbooks/build.md",
+            f"git commit -m 'update head of {self.skill}/runbooks/build.md'",
+            f"sed -i s/a/b/ {self.skill}/runbooks/build.md",
         )):
             with self.subTest(command=command):
                 self.assertEqual(self.hook(command=command, session_id=f"n{index}").returncode, 2)
@@ -1289,14 +1301,42 @@ class RunbookGateTests(unittest.TestCase):
         repo = Repo(self.home, {"a.py": "x = 1\n"})
         edit = {"tool": "Edit", "tool_input": {"file_path": str(repo.path / "a.py")}}
         self.called("Read", self.skill / "runbooks/understand.md")
-        page = {"tool": "Write", "tool_input": {"file_path": str(repo.path / "plan.html")}}
         scratch = {"tool": "Write", "tool_input": {"file_path": str(self.work / "notes.md")}}
-        self.assertEqual(self.hook(**page).returncode, 0)
         self.assertEqual(self.hook(**scratch).returncode, 0)
         first = self.hook(**edit)
         self.assertEqual(first.returncode, 2)
         self.assertIn("changes nothing", first.stderr)
         self.assertEqual(self.hook(**edit).returncode, 0)
+
+    def test_only_a_plan_may_write_a_page_into_the_project(self):
+        repo = Repo(self.home, {"a.py": "x = 1\n"})
+        page = {"tool": "Write", "tool_input": {"file_path": str(repo.path / "plan.html")}}
+        for name, code in (("plan", 0), ("review", 2)):
+            self.called("Read", self.skill / f"runbooks/{name}.md")
+            self.assertEqual(self.hook(session_id=name, **page).returncode, code, name)
+
+    def test_a_half_written_transcript_line_does_not_hide_a_later_read(self):
+        self.called("Read", self.skill / "runbooks/review.md")
+        self.transcript.write_text('{"message": "runbooks/\n' + self.transcript.read_text())
+        self.assertEqual(self.hook().returncode, 0)
+
+    def test_parallel_first_calls_all_wait(self):
+        self.hook("session-start")
+        with ThreadPoolExecutor(6) as pool:
+            for batch in range(8):
+                calls = [pool.submit(self.hook, session_id=f"p{batch}") for _ in range(3)]
+                results = [call.result() for call in calls]
+                self.assertEqual([r.returncode for r in results], [2, 2, 2], results)
+
+    def test_a_refused_shortcut_keeps_its_own_reason(self):
+        result = self.hook(command="git commit --no-verify -m x")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Blocked by agent gates", result.stderr)
+
+    def test_a_long_command_is_not_slow(self):
+        started = time.monotonic()
+        self.hook(command="cat x " * 20_000 + "runbooks/build.md")
+        self.assertLess(time.monotonic() - started, 5)
 
     def test_an_edit_after_switching_to_build_passes(self):
         repo = Repo(self.home, {"a.py": "x = 1\n"})

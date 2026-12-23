@@ -49,11 +49,11 @@ MAX_FAILED_STOPS = 3
 MAX_RUNBOOK_ASKS = 3
 # Under these the project stays as it is, so an edit means the work has changed.
 READ_ONLY_RUNBOOKS = {"runbooks/understand", "runbooks/plan", "runbooks/review"}
-RUNBOOK_FILE = re.compile(r"(?:^|/)(runbooks/[a-z-]+|shared/worker)\.md$")
-RUNBOOK_READ = re.compile(
-    r"\b(?:cat|sed|head|less|bat|nl|awk|rg|grep)\b[^|;&\n]*?"
-    r"(?:^|[\s/\"'])(runbooks/[a-z-]+|shared/worker)\.md\b"
-)
+RUNBOOK_FILE = re.compile(r"(?:^|/)follow-instructions/(runbooks/[a-z-]+|shared/worker)\.md$")
+READERS = {"cat", "sed", "head", "tail", "less", "bat", "nl", "awk"}
+SHELLS = {"bash", "sh", "zsh"}
+# Reading a runbook takes one short command. Anything longer is a script, not a read.
+MAX_READ_COMMAND = 4000
 OUTPUT_TAIL_LINES = 80
 OUTPUT_TAIL_CHARS = 6000
 FORMAT_TIMEOUT = 30
@@ -224,7 +224,8 @@ def load_state(session: str, *, strict: bool = False) -> dict:
 def save_state(session: str, state: dict) -> None:
     directory = state_dir()
     directory.mkdir(parents=True, exist_ok=True)
-    temporary = directory / f".{session}.json.tmp"
+    # Hosts run hooks for parallel calls at once, so each process needs its own file.
+    temporary = directory / f".{session}.{os.getpid()}.tmp"
     temporary.write_text(json.dumps(state))
     temporary.replace(directory / f"{session}.json")
 
@@ -648,32 +649,76 @@ def runbook_table(skill: Path) -> str:
     return re.sub(r"\[([^\]]+)\]\(((?:runbooks|shared)/[^)]+)\)", rf"\1: `{skill}/\2`", body)
 
 
-def opened_runbook(payload: dict) -> str:
+def runbooks_read(command: str, cwd: str) -> list[str]:
+    """Runbooks this shell command prints. Naming, listing or searching them does not count."""
+    if ".md" not in command or len(command) > MAX_READ_COMMAND:
+        return []
+    lexer = shlex.shlex(command.replace("\n", " ; "), posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    try:
+        tokens = list(lexer)
+    except ValueError:  # unbalanced quotes
+        return []
+    found: list[str] = []
+    words: list[str] = []
+    for token in [*tokens, ";"]:
+        if token.strip(";&|()"):
+            words.append(token)
+            continue
+        if len(words) > 1:
+            name, args = Path(words[0]).name, words[1:]
+            if name == "cd":
+                cwd = os.path.join(cwd, os.path.expandvars(os.path.expanduser(args[0])))
+            elif name in SHELLS and args[0] in {"-c", "-lc"} and len(args) > 1:
+                found += runbooks_read(args[1], cwd)
+            elif name in READERS and not (name == "sed" and args[0].startswith(("-i", "--in"))):
+                for arg in args:
+                    full = os.path.join(cwd, os.path.expandvars(os.path.expanduser(arg)))
+                    match = RUNBOOK_FILE.search(os.path.normpath(full))
+                    found += [match[1]] if match else []
+        words = []
+    return found
+
+
+def used_runbook(tool: str, tool_input: dict, cwd: str, skill: Path) -> str:
+    """The installed runbook this one tool call opens, or ""."""
+    if tool == "Read":
+        match = RUNBOOK_FILE.search(str(tool_input.get("file_path", "")))
+        names = [match[1]] if match else []
+    elif tool == "Bash":
+        names = runbooks_read(str(tool_input.get("command", "")), cwd)
+    else:
+        names = []
+    return next((name for name in names if (skill / f"{name}.md").is_file()), "")
+
+
+def opened_runbook(payload: dict, skill: Path) -> str:
     """The runbook opened last, by this call or earlier in the transcript, or ""."""
-    tool_input = payload.get("tool_input") or {}
-    if payload.get("tool_name") == "Bash":
-        found = RUNBOOK_READ.search(str(tool_input.get("command", "")))
-        if found:
-            return found[1]
+    cwd = str(payload.get("cwd") or os.getcwd())
+    now_read = used_runbook(
+        payload.get("tool_name", ""), payload.get("tool_input") or {}, cwd, skill
+    )
+    if now_read:
+        return now_read
     last = ""
     try:
         with open(str(payload.get("transcript_path")), encoding="utf-8") as handle:
             for line in handle:
                 if "runbooks/" not in line and "shared/worker.md" not in line:
                     continue
-                message = json.loads(line).get("message")
+                try:
+                    message = json.loads(line).get("message")
+                except (ValueError, AttributeError):  # a line still being written
+                    continue
                 content = message.get("content") if isinstance(message, dict) else None
                 for block in content if isinstance(content, list) else []:
                     if not isinstance(block, dict) or block.get("type") != "tool_use":
                         continue
-                    used = block.get("input") or {}
-                    found = (
-                        RUNBOOK_FILE.search(str(used.get("file_path", "")))
-                        if block.get("name") == "Read"
-                        else RUNBOOK_READ.search(str(used.get("command", "")))
-                    )
-                    last = found[1] if found else last
-    except (OSError, ValueError, AttributeError):
+                    used = block.get("input")
+                    if isinstance(used, dict):
+                        last = used_runbook(block.get("name", ""), used, cwd, skill) or last
+    except (OSError, ValueError):
         pass
     return last
 
@@ -685,10 +730,17 @@ def runbook_reason(payload: dict, state: dict, files: list[Path]) -> str | None:
     if skill is None:
         return None
     # Read the transcript only when the answer can matter; it may be large.
-    edits = any(file.suffix != ".html" and repo_root(file) for file in files)
-    opens = RUNBOOK_READ.search(str((payload.get("tool_input") or {}).get("command", "")))
-    if not state["runbook"] or edits or opens:
-        state["runbook"] = opened_runbook(payload) or state["runbook"]
+    edited = [file for file in files if repo_root(file)]
+    if not state["runbook"] or edited:
+        state["runbook"] = opened_runbook(payload, skill) or state["runbook"]
+    else:
+        opens = used_runbook(
+            payload.get("tool_name", ""),
+            payload.get("tool_input") or {},
+            str(payload.get("cwd") or os.getcwd()),
+            skill,
+        )
+        state["runbook"] = opens or state["runbook"]
     if not state["runbook"]:
         if state["runbook_asks"] >= MAX_RUNBOOK_ASKS:
             return None
@@ -699,7 +751,10 @@ def runbook_reason(payload: dict, state: dict, files: list[Path]) -> str | None:
             + runbook_table(skill)
         )
     name = state["runbook"]
-    if edits and name in READ_ONLY_RUNBOOKS and name not in state["runbook_switches"]:
+    # A plan is itself delivered as an HTML page.
+    if name == "runbooks/plan":
+        edited = [file for file in edited if file.suffix != ".html"]
+    if edited and name in READ_ONLY_RUNBOOKS and name not in state["runbook_switches"]:
         state["runbook_switches"].append(name)
         return (
             f"You are working from {name}.md, which changes nothing in the project. If the "
@@ -717,7 +772,7 @@ def handle_prompt(payload: dict) -> int:
     skill = None if payload.get("agent_id") else runbook_skill()
     if skill is None:
         return 0
-    name = opened_runbook(payload) or state["runbook"]
+    name = opened_runbook(payload, skill) or state["runbook"]
     if name.startswith("runbooks/"):
         print(
             f"Open runbook: {name.removeprefix('runbooks/')}. If this message asks for a "

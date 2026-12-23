@@ -538,8 +538,16 @@ def validate_coordinator(skill: Path, body: str) -> None:
         found = {path.name for path in directory.iterdir()} if directory.is_dir() else set()
         if found != expected:
             fail(f"{directory}: files must be exactly {sorted(expected)}, found {sorted(found)}")
+    rows = [line for line in (skill / "SKILL.md").read_text(encoding="utf-8").splitlines()
+            if line.startswith("|")]
     for name in sorted(RUNBOOK_NAMES):
         validate_runbook(skill / "runbooks" / name)
+        if sum(f"(runbooks/{name})" in row for row in rows) != 1:
+            fail(f"{skill}/SKILL.md: the table needs exactly one row for runbooks/{name}")
+    for path in [*(skill / "runbooks").iterdir(), *(skill / "shared").iterdir()]:
+        for folder, name in re.findall(r"\b(runbooks|shared)/([a-z-]+\.md)", path.read_text(encoding="utf-8")):
+            if name not in (RUNBOOK_NAMES if folder == "runbooks" else SHARED_NAMES):
+                fail(f"{path}: names {folder}/{name}, which does not exist")
     for name in sorted(SHARED_NAMES):
         path = skill / "shared" / name
         text = path.read_bytes().decode("utf-8")

@@ -47,7 +47,8 @@ implementation includes a scoped PR unless restricted. Work originating under
 the owner's `~/Desktop/OSS/` folder and all OpenShift-related work need approval
 for each merge. Other work has standing merge approval after verification. The
 [delivery steps](skills/follow-instructions/shared/deliver.md) describe
-the evidence and host checks. Deployment requires separate explicit approval.
+the evidence and host checks. The same work needs approval for each production
+deployment; other verified work is deployed without asking.
 
 The [global delegation and review rules](global-instructions/AGENTS.md#delegation-and-review)
 cover model selection, independent review and what the integrating agent owns.

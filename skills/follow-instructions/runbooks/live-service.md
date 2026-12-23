@@ -24,7 +24,7 @@
 The failure no longer happens from outside, the running revision is yours, and it is still healthy ten minutes later.
 
 ## Ask first
-Rutgers production deploys and merges, and any step that destroys data without a tested backup.
+Rutgers OSS production deploys and merges, and any step that destroys data without a tested backup.
 
 ## Reply
 Whether it works now, what was wrong, what you changed, and what stops it happening again. If it still fails, say that first.
