@@ -94,6 +94,7 @@ class RunTests(unittest.TestCase):
             agent="claude",
             codex_home=Path(tmp) / "eval-codex-home",
             catalogs={"none": None},
+            hooks=False,
         )
         self.case = run.load_case(run.CASES / "flaky-tie-break")
         self.out = self.args.out / self.case["id"] / "none" / "run-1"
@@ -167,6 +168,17 @@ class RunTests(unittest.TestCase):
         self.assertTrue(
             any('cat > "/home/node/.codex/AGENTS.md"' in c for c in self.commands)
         )
+        self.assertFalse(any("hooks-root" in str(c) for c in self.commands))
+
+    def test_hooks_are_copied_only_when_asked(self):
+        catalog = self.args.out / "catalog"
+        instructions = catalog / "global-instructions/AGENTS.md"
+        instructions.parent.mkdir(parents=True)
+        instructions.write_text("Use the catalog.")
+        self.args.hooks = True
+        self.execute(CLAUDE_SUCCESS, catalog=catalog)
+        copied = [c[2] for c in self.commands if c[:2] == ("docker", "cp") and "hooks-root" in c[2]]
+        self.assertEqual(copied, [f"{catalog}/hooks-root/etc", f"{catalog}/hooks-root/usr"])
 
     def test_timeouts_keep_partial_trace_and_kill_before_checks(self):
         for agent, partial in (
