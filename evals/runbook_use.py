@@ -29,8 +29,9 @@ SKILL = run.ROOT / "skills/follow-instructions"
 # Shell commands that write a file. When unsure this counts an edit, which can only
 # make the report stricter.
 SHELL_EDIT = re.compile(
-    r"\bsed\s+(?:-\S+\s+)*(?:-i|--in-place)|\btee\b|\bgit\s+(?:apply|commit|rm|mv)\b|\brm\s"
-    r"|\bwrite_text\b|\bapply_patch\b|(?<![0-9&=-])>{1,2}\s*(?![&\s]|/dev/null)"
+    r"\bsed\s+(?:-\S+\s+)*(?:-[a-zA-Z]*i|--in-place)|\bperl\s+-\S*i|\btee\b"
+    r"|\bgit\s+(?:apply|commit|rm|mv)\b|\b(?:rm|cp|mv|patch)\s"
+    r"|\bwrite_text\b|\bopen\([^)]*,\s*['\"][wax]|\bapply_patch\b|(?<![0-9&=-])>{1,2}\s*(?![&\s]|/dev/null)"
 )
 
 

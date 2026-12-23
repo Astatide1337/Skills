@@ -37,6 +37,9 @@ class OpenedTests(unittest.TestCase):
             "command_execution /bin/bash -lc \"sed -i 's/a/b/' app.py\"",
             "command_execution /bin/bash -lc \"cat > app.py <<'EOF'\nx\nEOF\"",
             'file_change {"changes": []}',
+            "command_execution /bin/bash -lc \"sed -ni 's/a/b/p' app.py\"",
+            "command_execution /bin/bash -lc 'perl -pi -e s/a/b/ app.py'",
+            "command_execution /bin/bash -lc 'cp a.py b.py'",
             json.dumps({"file_path": "/w/a.py", "old_string": "a", "new_string": "b"}),
         ):
             with self.subTest(edit=edit):

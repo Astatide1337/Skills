@@ -672,8 +672,12 @@ def runbooks_read(command: str, cwd: str) -> list[str]:
                 cwd = os.path.join(cwd, os.path.expandvars(os.path.expanduser(args[0])))
             elif name in SHELLS and args[0] in {"-c", "-lc"} and len(args) > 1:
                 found += runbooks_read(args[1], cwd)
-            elif name in READERS and not (name == "sed" and args[0].startswith(("-i", "--in"))):
-                for arg in args:
+            elif name in READERS and not (
+                name == "sed" and any(re.match(r"-[a-zA-Z]*i|--in-place", arg) for arg in args)
+            ):
+                for before, arg in zip(words, args):
+                    if before.startswith(">"):  # written, not read
+                        continue
                     full = os.path.join(cwd, os.path.expandvars(os.path.expanduser(arg)))
                     match = RUNBOOK_FILE.search(os.path.normpath(full))
                     found += [match[1]] if match else []

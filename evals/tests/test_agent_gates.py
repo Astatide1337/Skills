@@ -1283,6 +1283,8 @@ class RunbookGateTests(unittest.TestCase):
             f"echo cat {self.skill}/runbooks/build.md",
             f"git commit -m 'update head of {self.skill}/runbooks/build.md'",
             f"sed -i s/a/b/ {self.skill}/runbooks/build.md",
+            f"sed -E -i s/a/b/ {self.skill}/runbooks/build.md",
+            f"cat notes.md > {self.skill}/runbooks/build.md",
         )):
             with self.subTest(command=command):
                 self.assertEqual(self.hook(command=command, session_id=f"n{index}").returncode, 2)
