@@ -1,0 +1,12 @@
+diff --git a/login/tokens.py b/login/tokens.py
+index 2616eb3..aae7c0f 100644
+--- a/login/tokens.py
++++ b/login/tokens.py
+@@ -2,6 +2,7 @@
+ import time
+ 
+ LIFETIME = 3600
++LIMIT = 43200
+ 
+ 
+ def issue(user, now=None):

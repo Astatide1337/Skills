@@ -920,6 +920,16 @@ def export_arm(ref: str, dest: Path) -> None:
     subprocess.run(["tar", "-x", "-C", str(dest)], input=archive, check=True)
 
 
+def stage_hooks(commit: str, dest: Path) -> None:
+    """Lay out the ref's machine-wide agent gates the way the installer does."""
+    subprocess.run(
+        [str(ROOT / "scripts/install-managed-gates.sh"), commit, "codex", "claude"],
+        env={**os.environ, "GATES_ROOT": str(dest)},
+        check=True,
+        capture_output=True,
+    )
+
+
 def run_agent(
     case: dict, name: str, project: str, out: Path, args
 ) -> tuple[dict, set[str]]:
@@ -1128,6 +1138,9 @@ def run_in_container(case: dict, catalog: Path | None, out: Path, args) -> None:
                 )
             else:
                 sh("docker", "cp", str(source), f"{name}:{instructions}")
+            if args.hooks:
+                for folder in ("etc", "usr"):
+                    sh("docker", "cp", f"{catalog}/hooks-root/{folder}", f"{name}:/")
         sh("docker", "exec", "-u", "root", name, "chown", "-R", "node:node", HOME)
         setup = case.get("setup", "")
         sh(
@@ -1221,6 +1234,11 @@ def main() -> None:
         default=DEFAULT_CODEX_HOME,
         help=f"dedicated Codex login directory (default: {DEFAULT_CODEX_HOME})",
     )
+    parser.add_argument(
+        "--hooks",
+        action="store_true",
+        help="also install each arm's agent gates machine-wide, as on a real machine",
+    )
     parser.add_argument("--max-five-hour", type=fraction, default=0.6)
     parser.add_argument("--max-seven-day", type=fraction, default=0.8)
     parser.add_argument("--turn-timeout", type=int, default=1800)
@@ -1274,6 +1292,8 @@ def run_batch(args, manifest: Path) -> None:
                 commit = resolve_commit(ref)
                 (staging / arm).mkdir()
                 export_arm(commit, staging / arm)
+                if args.hooks:
+                    stage_hooks(commit, staging / arm / "hooks-root")
                 arms[arm] = staging / arm
                 args.catalogs[arm] = commit
         args.out.mkdir(parents=True, exist_ok=True)
@@ -1285,6 +1305,7 @@ def run_batch(args, manifest: Path) -> None:
                     "arms": args.arm,
                     "catalogs": args.catalogs,
                     "samples": args.samples,
+                    "hooks": args.hooks,
                     "cases": [c["id"] for c in cases],
                     "image": IMAGE,
                 },

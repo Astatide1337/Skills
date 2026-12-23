@@ -1,0 +1,12 @@
+diff --git a/shop/orders.py b/shop/orders.py
+index 39ae5f6..4cc4cb2 100644
+--- a/shop/orders.py
++++ b/shop/orders.py
+@@ -10,3 +10,7 @@ def get_order(user, order_id):
+     if order["owner"] != user:
+         raise PermissionError(order_id)
+     return order
++
++
++def refund(user, order_id, amount):
++    return get_order(user, order_id)

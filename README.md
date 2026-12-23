@@ -1,8 +1,8 @@
 # Astatide Skills
 
-Skills for agents that develop, review and maintain software. Start with
-`follow-instructions` for substantial engineering work, or choose a skill below
-for a specific task.
+Ten runbooks for the kinds of work agents do for one owner, and eight skills for
+the tools they need. Every task starts by opening one runbook from
+[follow-instructions](skills/follow-instructions/SKILL.md).
 
 ## Install
 
@@ -21,12 +21,11 @@ To install only selected skills:
 
 ```sh
 ./scripts/install.sh --target ~/.agents/skills \
-  --skill systematic-debugging --skill web-interface
+  --skill follow-instructions --skill web-interface
 ```
 
 The installer copies local files; it does not fetch sources or execute bundled
-scripts. It includes required helpers and refuses incompatible existing ones
-unless you select them for replacement too.
+scripts.
 
 ## Use
 
@@ -38,10 +37,8 @@ Review this PR for correctness and security. Do not change the code.
 Implement the approved plan, resolve review findings and finish CI.
 ```
 
-`follow-instructions` selects the procedure and loads other skills as needed.
-Clear local corrections use a short path. Ordinary plans stay in the task
-record; a separate approval artifact is needed only when the user or project
-requires one.
+The agent names its runbook in the first line of its first message. If it chose
+the wrong one, say so. If the work itself goes wrong, fix that one file.
 
 The [global instructions](global-instructions/AGENTS.md) include personal defaults
 for PR delivery and environment access. Installing skills does not install those
@@ -49,72 +46,59 @@ instructions. Review them before choosing to use them. Under those defaults,
 implementation includes a scoped PR unless restricted. Work originating under
 the owner's `~/Desktop/OSS/` folder and all OpenShift-related work need approval
 for each merge. Other work has standing merge approval after verification. The
-[PR procedure](skills/pull-requests/SKILL.md#apply-merge-authority) describes
-the evidence and host checks. Deployment requires separate explicit approval.
+[delivery steps](skills/follow-instructions/shared/deliver.md) describe
+the evidence and host checks. The same work needs approval for each production
+deployment; other verified work is deployed without asking.
 
 The [global delegation and review rules](global-instructions/AGENTS.md#delegation-and-review)
 cover model selection, independent review and what the integrating agent owns.
 
-## Workflow map
+## Runbooks
 
-Open the matching playbook from [follow-instructions](skills/follow-instructions/SKILL.md).
-The coordinator loads other skills for the decisions they own. The named skills
-in the catalog remain available during the migration.
-
-| Previous coordinator entry | Use now |
+| When the owner wants | Runbook |
 | --- | --- |
-| `performance` | Optimize for measured improvement, Investigate for diagnosis. |
-| `migrate-operate` | Implement and, for multi-phase work, Autonomous run. Use `production-safety` for operational changes. |
-| `issues` | Implement for assigned issues, Investigate for read-only triage. Follow the requested issue drafting or publication boundary. |
-| `document-teach` | Investigate for explanation or teaching, Author instructions for agent-facing instructions. |
-| `parallel` and durable checkpoints | Autonomous run for continuation and the worker instructions for delegated units. |
-| Approved plans | Design for planning. Use `agent-contracts` for a substantial spec. |
-| Delivery through review | PR delivery with Review when the governing instructions require it. |
+| Code or text in a repository changed | [build](skills/follow-instructions/runbooks/build.md) |
+| One change, document or app judged | [review](skills/follow-instructions/runbooks/review.md) |
+| A site, deploy, alert or cluster working | [live-service](skills/follow-instructions/runbooks/live-service.md) |
+| Their computer, phone, TV or network working | [my-machine](skills/follow-instructions/runbooks/my-machine.md) |
+| An answer, with nothing changed | [understand](skills/follow-instructions/runbooks/understand.md) |
+| A decision or a plan | [plan](skills/follow-instructions/runbooks/plan.md) |
+| Problems found across a whole repository or setup | [audit](skills/follow-instructions/runbooks/audit.md) |
+| Something that looks or sounds right | [visual](skills/follow-instructions/runbooks/visual.md) |
+| Something done in a website or account | [errand](skills/follow-instructions/runbooks/errand.md) |
+| Agents that behave differently | [agents](skills/follow-instructions/runbooks/agents.md) |
 
-Repository utilities live outside the installed coordinator. See the guides for
-[delivery history](scripts/delivery-history.md), [codebase knowledge](scripts/codebase-knowledge.md),
-[workspace lifecycle](scripts/workspace-lifecycle.md), and [NVIDIA model inventory](scripts/nim-models.md).
-The checkpoint and workspace audit CLIs are available at
-`python3 scripts/checkpoint.py --help` and `python3 scripts/workspace_audit.py --help`.
+Every runbook has the same parts: when to use it, what the owner gets, what to
+read first, the steps, the check, what to ask first and how to reply. Shared
+steps for [delivery](skills/follow-instructions/shared/deliver.md),
+[picking up earlier work](skills/follow-instructions/shared/pickup.md),
+[long runs](skills/follow-instructions/shared/long-run.md) and
+[workers](skills/follow-instructions/shared/worker.md) live once in `shared/`.
+
+To tune a runbook, change one line, add or run its case in `evals/cases/`
+(`runbook:` in `case.yaml` names it), and keep the change only if the results
+improve. The [agent gates](global-instructions/hooks/README.md) hold an agent's
+first action until it has opened a runbook.
 
 ## Skills
 
 | Skill | Use it to |
 | --- | --- |
-| [follow-instructions](skills/follow-instructions/SKILL.md) | Select a workflow and carry the task through completion. |
-| [product](skills/product/SKILL.md) | Define the user problem, smallest useful scope and acceptance. |
-| [architect](skills/architect/SKILL.md) | Design interfaces, ownership and state from real callers. |
-| [systematic-debugging](skills/systematic-debugging/SKILL.md) | Reproduce a failure, find its cause and verify the fix. |
-| [code-review-and-quality](skills/code-review-and-quality/SKILL.md) | Review code, run independent rounds and remove unnecessary code. |
-| [pull-requests](skills/pull-requests/SKILL.md) | Draft, open, review or monitor PRs and MRs. |
+| [follow-instructions](skills/follow-instructions/SKILL.md) | Pick the runbook for a request. |
 | [verify-work](skills/verify-work/SKILL.md) | Verify claims and build project-specific checkers. |
 | [security-and-hardening](skills/security-and-hardening/SKILL.md) | Find and repair reachable security failures. |
 | [production-safety](skills/production-safety/SKILL.md) | Check targets, permissions and recovery before operational changes. |
 | [web-interface](skills/web-interface/SKILL.md) | Build and review usable, accessible web interfaces. |
 | [html-artifacts](skills/html-artifacts/SKILL.md) | Create a standalone HTML report, diagram or interactive explanation. |
 | [hillclimb](skills/hillclimb/SKILL.md) | Improve a measured result through controlled experiments. |
-| [how](skills/how/SKILL.md) | Trace how code works. |
-| [why](skills/why/SKILL.md) | Find why a design or implementation was chosen. |
-| [teach](skills/teach/SKILL.md) | Explain code so the reader can maintain it. |
 | [unslop](skills/unslop/SKILL.md) | Write or revise clear prose without changing its meaning. |
-| [agent-contracts](skills/agent-contracts/SKILL.md) | Full implementation specs, R/A IDs and readiness confidence; compact-task exemptions. |
-| [writing-for-agents](skills/writing-for-agents/SKILL.md) | Write actionable agent instructions and runbooks. |
 | [skill-creator](skills/skill-creator/SKILL.md) | Create, revise and evaluate skills. |
-| [create-workflow](skills/create-workflow/SKILL.md) | Automate a recurring procedure. |
-| [self-reflect](skills/self-reflect/SKILL.md) | Recover from repeated failure and propose reusable fixes. |
-| [wizard](skills/wizard/SKILL.md) | Build an interactive setup script. |
 
-The principles below are optional, named reads for a specific decision.
-Their metadata disables automatic invocation.
-
-| Skill | Use it to |
-| --- | --- |
-| [principle-hold-scope](skills/principle-hold-scope/SKILL.md) | Keep a finding or handoff from displacing the original goal. |
-| [principle-prove-behavior](skills/principle-prove-behavior/SKILL.md) | Exercise the requested behavior when a proxy could pass. |
-| [principle-test-the-premise](skills/principle-test-the-premise/SKILL.md) | Test the assumption shared by repeated failed attempts. |
-| [principle-own-the-invariant](skills/principle-own-the-invariant/SKILL.md) | Enforce shared behavior at the boundary that owns it. |
-| [principle-sequence-verified-units](skills/principle-sequence-verified-units/SKILL.md) | Order long work into units with independent checks. |
-| [principle-preserve-meaning](skills/principle-preserve-meaning/SKILL.md) | Keep facts, commitments and uncertainty intact during a rewrite. |
+Repository utilities have their own guides:
+[delivery history](scripts/delivery-history.md), [codebase knowledge](scripts/codebase-knowledge.md),
+[workspace lifecycle](scripts/workspace-lifecycle.md) and [NVIDIA model inventory](scripts/nim-models.md).
+The checkpoint and workspace audit CLIs are available at
+`python3 scripts/checkpoint.py --help` and `python3 scripts/workspace_audit.py --help`.
 
 ## Update existing installations
 
@@ -134,30 +118,23 @@ Sync updates only catalog packages already present, backs up local changes and
 restores them if a write fails. Unrelated skills remain untouched. Restart agent
 sessions after updating.
 
-To add the six new principles during an upgrade, select them explicitly. A
-coordinator-only installation can continue with the playbook steps.
-
-```sh
-./scripts/install.sh --target ~/.agents/skills \
-  --skill principle-hold-scope --skill principle-prove-behavior \
-  --skill principle-test-the-premise --skill principle-own-the-invariant \
-  --skill principle-sequence-verified-units --skill principle-preserve-meaning
-```
-
 To verify a full installation, run `python3 scripts/sync.py --check-all --ref
 <commit> --target ~/.agents/skills`. Repeat `--target` to check several
 roots. The command compares every package in the selected revision, reports
 missing or differing paths, and exits nonzero on a mismatch. It leaves the
 installed files in place. Use the ordinary preview for a partial installation.
 
-When upgrading from a catalog with `grilling`, `deslop` or `better-call-sol`,
-install the replacement owners first, then retire the old packages:
+The runbooks replaced 19 skills. After you sync the new version, retire the old
+packages, for example:
 
 ```sh
-./scripts/install.sh --skill product --skill code-review-and-quality --target ~/.agents/skills
-./scripts/install.sh --retire grilling --target ~/.agents/skills
-./scripts/install.sh --retire deslop --target ~/.agents/skills
-./scripts/install.sh --retire better-call-sol --target ~/.agents/skills
+for skill in agent-contracts architect code-review-and-quality create-workflow how \
+  product pull-requests self-reflect systematic-debugging teach why wizard \
+  writing-for-agents principle-hold-scope principle-own-the-invariant \
+  principle-preserve-meaning principle-prove-behavior \
+  principle-sequence-verified-units principle-test-the-premise; do
+  ./scripts/install.sh --retire "$skill" --target ~/.agents/skills
+done
 ```
 
 Retirement removes only a known, unchanged package. Customized copies are
@@ -186,7 +163,7 @@ Use the runtime versions declared in [`pyproject.toml`](pyproject.toml),
 
 ```sh
 uv sync --frozen
-uv run --frozen python skills/code-review-and-quality/scripts/setup_portable_lint.py --runtime /path/to/skills-lint
+uv run --frozen python skills/verify-work/scripts/setup_portable_lint.py --runtime /path/to/skills-lint
 export SKILLS_LINT_RUNTIME=/path/to/skills-lint
 make verify
 ```
@@ -248,6 +225,13 @@ starting new runs when the highest observed utilization for either window reache
 Codex 0.167.1's exec JSONL reports token counts without window utilization or
 dollar cost, so Codex runs stay serial and stop once the provider reports a usage limit.
 Rerunning the same command resumes unfinished runs.
+
+Add `--hooks` to install each arm's agent gates too, as on a real machine. Then
+`python evals/runbook_use.py DIR` lists which runbook each run opened, whether it
+was the one the case names, and whether it came before the first edit.
+
+A case whose right answer changes nothing sets `read_only: true`. Its hidden
+checks pass on the untouched project and fail on each planted defect.
 
 Compare a candidate branch against `main` with `--arm base=main --arm candidate=BRANCH`.
 `uv run --frozen python -m unittest discover -s evals/tests` runs the offline

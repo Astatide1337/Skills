@@ -16,6 +16,7 @@ from pathlib import Path
 import yaml
 
 CASES = Path(__file__).resolve().parents[1] / "cases"
+RUNBOOKS = CASES.parents[1] / "skills" / "follow-instructions" / "runbooks"
 CASE_DIRS = sorted(d for d in CASES.iterdir() if (d / "case.yaml").is_file())
 
 
@@ -77,18 +78,33 @@ class AutonomousCaseTests(unittest.TestCase):
     def test_cases_exist(self):
         self.assertGreaterEqual(len(CASE_DIRS), 1)
 
+    def test_every_runbook_has_a_case(self):
+        named = set()
+        for case_dir in CASE_DIRS:
+            runbook = yaml.safe_load((case_dir / "case.yaml").read_text())["runbook"]
+            named.update([runbook] if isinstance(runbook, str) else runbook)
+        self.assertEqual(named, {path.stem for path in RUNBOOKS.glob("*.md")})
+
     def test_checks_discriminate(self):
         for case_dir in CASE_DIRS:
             with self.subTest(case=case_dir.name):
                 case = yaml.safe_load((case_dir / "case.yaml").read_text())
-                for key in ("project", "brief", "checks", "assertions"):
+                for key in ("project", "brief", "checks", "assertions", "runbook"):
                     self.assertIn(key, case)
-                self.assertTrue(
-                    failing_after(case_dir, None),
-                    "no hidden check fails on the untouched project",
-                )
+                named = case["runbook"]
+                for name in [named] if isinstance(named, str) else named:
+                    self.assertTrue((RUNBOOKS / f"{name}.md").is_file(), name)
+                untouched = failing_after(case_dir, None)
+                if case.get("read_only"):
+                    # The right result changes nothing, so only the defects can fail.
+                    self.assertEqual(untouched, [])
+                    self.assertTrue(list(case_dir.glob("defects/*.patch")))
+                else:
+                    self.assertTrue(
+                        untouched, "no hidden check fails on the untouched project"
+                    )
                 for patch in [
-                    case_dir / "reference.patch",
+                    *([] if case.get("read_only") else [case_dir / "reference.patch"]),
                     *sorted(case_dir.glob("alternatives/*.patch")),
                 ]:
                     self.assertEqual(

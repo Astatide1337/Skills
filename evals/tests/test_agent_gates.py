@@ -6,12 +6,15 @@ code and stdout/stderr out. Repositories are disposable.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from io import StringIO
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
@@ -519,7 +522,10 @@ class ManagedInstallTests(unittest.TestCase):
                 return {event: groups[0]["hooks"][0]["command"] for event, groups in hooks.items()}
 
             self.assertEqual(commands(codex), commands(claude))
-            self.assertEqual(set(codex), {"SessionStart", "PreToolUse", "PostToolUse", "Stop"})
+            self.assertEqual(
+                set(codex),
+                {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"},
+            )
             script = commands(codex)["Stop"].split()[1]
             bundle = (root / script.lstrip("/")).parent
             self.assertTrue((bundle / "agent_gates.py").is_file())
@@ -570,6 +576,7 @@ class StopHookTests(unittest.TestCase):
         self.env = {
             **os.environ,
             "AGENT_GATES_STATE": str(self.root / "state"),
+            "AGENT_GATES_RUNBOOK": "off",
             "AGENT_GATES_RESOURCES": "off",
             "AGENT_GATES_TRUSTED": str(self.root),
         }
@@ -1179,6 +1186,182 @@ PY
 """
 
 
+class RunbookGateTests(unittest.TestCase):
+    """The first action waits until the agent has opened a runbook."""
+
+    def setUp(self):
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.skill = self.home / ".agents/skills/follow-instructions"
+        shutil.copytree(ROOT / "skills/follow-instructions", self.skill)
+        self.work = self.home / "work"
+        self.work.mkdir()
+        self.transcript = self.home / "transcript.jsonl"
+        self.env = {
+            **os.environ,
+            "HOME": str(self.home),
+            "AGENT_GATES_STATE": str(self.home / "state"),
+            "AGENT_GATES_RESOURCES": "off",
+        }
+        self.env.pop("AGENT_GATES_RUNBOOK", None)
+
+    def hook(self, event="guard", command="ls", tool="Bash", **payload):
+        body = {
+            "session_id": "s1",
+            "cwd": str(self.work),
+            "transcript_path": str(self.transcript),
+            "tool_name": tool,
+            "tool_input": {"command": command},
+            **payload,
+        }
+        return subprocess.run(
+            [sys.executable, str(GATES), event],
+            input=json.dumps(body),
+            capture_output=True,
+            text=True,
+            env=self.env,
+            check=False,
+        )
+
+    def called(self, name, path):
+        block = {"type": "tool_use", "name": name, "input": {"file_path": str(path)}}
+        self.transcript.write_text(json.dumps({"message": {"content": [block]}}) + "\n")
+
+    def test_session_start_shows_every_runbook_with_a_path_that_opens(self):
+        shown = self.hook("session-start").stdout
+        self.assertNotIn("description:", shown)
+        paths = [Path(path) for path in re.findall(r"`(/[^`]+\.md)`", shown)]
+        self.assertEqual(
+            {path.name for path in paths if path.parent.name == "runbooks"},
+            {path.name for path in (self.skill / "runbooks").iterdir()},
+        )
+        self.assertTrue(all(path.is_file() for path in paths))
+
+    def test_first_action_waits_and_names_the_files(self):
+        for tool, tool_input in (
+            ("Bash", {"command": "git status"}),
+            ("Edit", {"file_path": str(self.work / "a.py")}),
+            ("apply_patch", {"command": "*** Begin Patch\n*** Add File: a.py"}),
+        ):
+            with self.subTest(tool=tool):
+                result = self.hook(tool=tool, tool_input=tool_input, session_id=tool)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(str(self.skill / "runbooks/build.md"), result.stderr)
+
+    def test_opening_a_runbook_in_the_shell_releases_the_session(self):
+        for index, command in enumerate((
+            f"sed -n '1,200p' {self.skill}/runbooks/build.md",
+            f'cat "{self.skill}/runbooks/build.md"',
+            "cd ~/.agents/skills/follow-instructions && cat runbooks/build.md",
+            f"cat {self.skill}/shared/worker.md",
+            f"cd {self.skill}/runbooks && cat build.md",
+            f"bash -lc 'cat {self.skill}/runbooks/build.md && pwd'",
+            f"pwd\ntail -n 40 {self.skill}/runbooks/build.md",
+        )):
+            with self.subTest(command=command):
+                session = f"shell-{index}"
+                self.assertEqual(self.hook(command=command, session_id=session).returncode, 0)
+                self.assertEqual(self.hook(session_id=session).returncode, 0)
+
+    def test_opening_a_runbook_with_the_read_tool_releases_the_session(self):
+        self.called("Read", self.skill / "runbooks/review.md")
+        self.assertEqual(self.hook().returncode, 0)
+
+    def test_naming_or_listing_runbooks_is_not_opening_one(self):
+        self.called("Read", self.skill / "SKILL.md")
+        table = self.hook("session-start").stdout
+        with self.transcript.open("a") as handle:
+            handle.write(json.dumps({"message": {"content": table}}) + "\n")
+        for index, command in enumerate((
+            f"ls {self.skill}/runbooks",
+            "echo runbooks/build.md",
+            f"cat {self.skill}/SKILL.md",
+            f"cat notes.md; ls {self.skill}/runbooks/build.md",
+            "cat docs/runbooks/failover.md",
+            f"cat {self.skill}/runbooks/nope.md",
+            f"grep -l foo {self.skill}/runbooks/build.md",
+            f"find . -name '*.md' | grep {self.skill}/runbooks/build.md",
+            f"echo cat {self.skill}/runbooks/build.md",
+            f"git commit -m 'update head of {self.skill}/runbooks/build.md'",
+            f"sed -i s/a/b/ {self.skill}/runbooks/build.md",
+            f"sed -E -i s/a/b/ {self.skill}/runbooks/build.md",
+            f"cat notes.md > {self.skill}/runbooks/build.md",
+        )):
+            with self.subTest(command=command):
+                self.assertEqual(self.hook(command=command, session_id=f"n{index}").returncode, 2)
+
+    def test_later_messages_name_the_runbook_opened_last(self):
+        self.assertEqual(self.hook("prompt").stdout, "")
+        self.hook(command=f"cat {self.skill}/runbooks/understand.md")
+        self.assertIn("Open runbook: understand.", self.hook("prompt").stdout)
+        self.hook(command=f"cat {self.skill}/runbooks/build.md")
+        self.assertIn("Open runbook: build.", self.hook("prompt").stdout)
+        self.called("Read", self.skill / "runbooks/audit.md")
+        self.assertIn("Open runbook: audit.", self.hook("prompt").stdout)
+        self.assertEqual(self.hook("prompt", agent_id="worker").stdout, "")
+
+    def test_an_edit_under_a_read_only_runbook_is_questioned_once(self):
+        repo = Repo(self.home, {"a.py": "x = 1\n"})
+        edit = {"tool": "Edit", "tool_input": {"file_path": str(repo.path / "a.py")}}
+        self.called("Read", self.skill / "runbooks/understand.md")
+        scratch = {"tool": "Write", "tool_input": {"file_path": str(self.work / "notes.md")}}
+        self.assertEqual(self.hook(**scratch).returncode, 0)
+        first = self.hook(**edit)
+        self.assertEqual(first.returncode, 2)
+        self.assertIn("changes nothing", first.stderr)
+        self.assertEqual(self.hook(**edit).returncode, 0)
+
+    def test_only_a_plan_may_write_a_page_into_the_project(self):
+        repo = Repo(self.home, {"a.py": "x = 1\n"})
+        page = {"tool": "Write", "tool_input": {"file_path": str(repo.path / "plan.html")}}
+        for name, code in (("plan", 0), ("review", 2)):
+            self.called("Read", self.skill / f"runbooks/{name}.md")
+            self.assertEqual(self.hook(session_id=name, **page).returncode, code, name)
+
+    def test_a_half_written_transcript_line_does_not_hide_a_later_read(self):
+        self.called("Read", self.skill / "runbooks/review.md")
+        self.transcript.write_text('{"message": "runbooks/\n' + self.transcript.read_text())
+        self.assertEqual(self.hook().returncode, 0)
+
+    def test_parallel_first_calls_all_wait(self):
+        self.hook("session-start")
+        with ThreadPoolExecutor(6) as pool:
+            for batch in range(8):
+                calls = [pool.submit(self.hook, session_id=f"p{batch}") for _ in range(3)]
+                results = [call.result() for call in calls]
+                self.assertEqual([r.returncode for r in results], [2, 2, 2], results)
+
+    def test_a_refused_shortcut_keeps_its_own_reason(self):
+        result = self.hook(command="git commit --no-verify -m x")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Blocked by agent gates", result.stderr)
+
+    def test_a_long_command_is_not_slow(self):
+        started = time.monotonic()
+        self.hook(command="cat x " * 20_000 + "runbooks/build.md")
+        self.assertLess(time.monotonic() - started, 5)
+
+    def test_an_edit_after_switching_to_build_passes(self):
+        repo = Repo(self.home, {"a.py": "x = 1\n"})
+        edit = {"tool": "Edit", "tool_input": {"file_path": str(repo.path / "a.py")}}
+        self.hook(command=f"cat {self.skill}/runbooks/understand.md")
+        self.hook(command=f"cat {self.skill}/runbooks/build.md")
+        self.assertEqual(self.hook(**edit).returncode, 0)
+
+    def test_it_never_traps_an_agent(self):
+        codes = [self.hook().returncode for _ in range(4)]
+        self.assertEqual(codes, [2, 2, 2, 0])
+
+    def test_subagents_opt_outs_and_machines_without_runbooks_are_left_alone(self):
+        self.assertEqual(self.hook(agent_id="worker").returncode, 0)
+        self.env["AGENT_GATES_RUNBOOK"] = "off"
+        self.assertEqual(self.hook().returncode, 0)
+        self.assertEqual(self.hook("session-start").stdout, "")
+        del self.env["AGENT_GATES_RUNBOOK"]
+        shutil.rmtree(self.skill / "runbooks")
+        self.assertEqual(self.hook().returncode, 0)
+        self.assertEqual(self.hook("session-start").stdout, "")
+
+
 class LeftoverResourceTests(unittest.TestCase):
     """The stop gate flags local resources the session created and left behind."""
 
@@ -1200,6 +1383,7 @@ class LeftoverResourceTests(unittest.TestCase):
             "PATH": f"{bin_dir}:/usr/bin:/bin",
             "FAKE_RESOURCES": str(self.resources),
             "AGENT_GATES_STATE": str(self.root / "state"),
+            "AGENT_GATES_RUNBOOK": "off",
             "AGENT_GATES_TRUSTED": str(self.root),
             "AGENT_GATES_RESOURCE_TIMEOUT": "1",
         }

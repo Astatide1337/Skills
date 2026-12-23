@@ -1,3 +1,4 @@
+runbook: build
 project: shortlinks
 brief: |
   resolve() in shortlinks/resolver.py hits the database on every call and the dashboard

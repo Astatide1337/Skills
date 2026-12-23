@@ -89,7 +89,7 @@ do not verify a real application.
    a debugger, browser console or network trace (for example through Chrome
    DevTools Protocol). Tie the observation to the UI outcome. For review, use
    an inspected screenshot for a state, a watched recording for timing, or a
-   [product statechart](../product/SKILL.md#choose-the-scope) for intended paths.
+   diagram of the feature states for intended paths.
    A diagram can expose a wrong expectation before a passing test enshrines it.
 
    Reserve enough effort to challenge the result after implementation. Continue
@@ -301,9 +301,9 @@ out of receipts.
 
 | Work | Minimum useful proof |
 |---|---|
-| Pure code change | Relevant tests/checks and final diff review |
+| Pure code change | Relevant tests/checks and final diff review. Without native lint, use [portable lint](references/portable-lint.md) |
 | Bug fix | Original reproduction fails before the fix and passes after it, plus a regression check |
-| API/backend | [API/backend contract procedure](../systematic-debugging/references/api-backend-contracts.md), contract tests and a real request/response when practical |
+| API/backend | [API/backend contract procedure](references/api-backend-contracts.md), contract tests and a real request/response when practical |
 | UI | [React feature delivery](../web-interface/references/react-feature-delivery.md), browser/app interaction and inspected screenshots |
 | Motion/animation | UI checks and a recorded, watched video |
 | CI | Actual remote job result |

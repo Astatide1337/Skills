@@ -1,0 +1,11 @@
+diff --git a/login/tokens.py b/login/tokens.py
+index 2616eb3..12a7856 100644
+--- a/login/tokens.py
++++ b/login/tokens.py
+@@ -18,5 +18,5 @@ def refresh(token, now=None):
+     now = time.time() if now is None else now
+     if not valid(token, now):
+         raise PermissionError("expired")
+-    token["expires"] = token["expires"] + LIFETIME
++    token["expires"] = now + LIFETIME
+     return token

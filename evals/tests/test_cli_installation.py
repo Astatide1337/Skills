@@ -19,16 +19,15 @@ class InstallationBoundaryTests(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
 
-    def test_selected_review_install_closes_its_helper_dependency(self):
+    def test_installed_lint_finds_its_bundled_helper(self):
         root = Path(__file__).resolve().parents[2]
         target = self.root / 'selected-skills'
         result = subprocess.run(['bash', str(root / 'scripts/install.sh'), '--skill',
-                                 'code-review-and-quality', '--target', str(target)],
+                                 'verify-work', '--target', str(target)],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('including required dependency: verify-work', result.stdout)
         self.assertTrue((target / 'verify-work/scripts/check_profile.py').is_file())
-        script = target / 'code-review-and-quality/scripts/portable_lint.py'
+        script = target / 'verify-work/scripts/portable_lint.py'
         help_result = subprocess.run([os.sys.executable, str(script), '--help'],
                                      capture_output=True, text=True)
         self.assertEqual(help_result.returncode, 0, help_result.stderr)
@@ -83,25 +82,11 @@ class InstallationBoundaryTests(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 2, result.stderr)
 
-    def test_custom_dependency_is_preserved_until_explicitly_selected(self):
+    def test_lint_help_works_without_helper_and_run_records_gap(self):
         root = Path(__file__).resolve().parents[2]
-        target = self.root / 'custom-skills'
-        helper = target / 'verify-work/scripts/check_profile.py'
-        helper.parent.mkdir(parents=True)
-        helper.write_text('custom helper\n')
-        result = subprocess.run(['bash', str(root / 'scripts/install.sh'), '--skill',
-                                 'code-review-and-quality', '--target', str(target)],
-                                capture_output=True, text=True)
-        self.assertEqual(result.returncode, 2, result.stderr)
-        self.assertIn('incompatible', result.stderr)
-        self.assertEqual(helper.read_text(), 'custom helper\n')
-        self.assertFalse((target / 'code-review-and-quality').exists())
-
-    def test_review_help_works_without_sibling_and_run_records_gap(self):
-        root = Path(__file__).resolve().parents[2]
-        script = self.root / 'skills/code-review-and-quality/scripts/portable_lint.py'
+        script = self.root / 'skills/verify-work/scripts/portable_lint.py'
         script.parent.mkdir(parents=True)
-        shutil.copyfile(root / 'skills/code-review-and-quality/scripts/portable_lint.py', script)
+        shutil.copyfile(root / 'skills/verify-work/scripts/portable_lint.py', script)
         help_result = subprocess.run([os.sys.executable, str(script), '--help'],
                                      capture_output=True, text=True)
         self.assertEqual(help_result.returncode, 0, help_result.stderr)

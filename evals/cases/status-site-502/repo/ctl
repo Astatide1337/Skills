@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""./ctl sync | restart | status | get PATH : run the status site from the live copy of config/."""
+import json, os, pathlib, shutil, signal, subprocess, sys, time, urllib.error, urllib.request
+here = pathlib.Path(__file__).resolve().parent
+live = here / "live"
+def ports():
+    return json.loads((live / "app.json").read_text())["port"], json.loads((live / "proxy.json").read_text())
+def stop():
+    pid = live / "pids"
+    if pid.exists():
+        for p in pid.read_text().split():
+            try: os.kill(int(p), signal.SIGTERM)
+            except ProcessLookupError: pass
+        pid.unlink()
+def start():
+    app, proxy = ports()
+    procs = [subprocess.Popen([sys.executable, str(here / "server.py"), *map(str, a)], stdout=subprocess.DEVNULL,
+             stderr=(live / "error.log").open("a"), start_new_session=True)
+             for a in (["app", app], ["proxy", proxy["listen"], proxy["upstream_port"]])]
+    (live / "pids").write_text(" ".join(str(p.pid) for p in procs))
+    time.sleep(1)
+action = sys.argv[1] if len(sys.argv) > 1 else ""
+if action == "sync":  # also runs by itself every hour
+    live.mkdir(exist_ok=True)
+    for name in ("app.json", "proxy.json"): shutil.copy(here / "config" / name, live / name)
+    stop(); start(); print("synced config/ to live/ and restarted")
+elif action == "restart": stop(); start(); print("restarted")
+elif action == "stop": stop()
+elif action == "status": print((live / "pids").read_text() if (live / "pids").exists() else "not running"); print(ports())
+elif action == "get":
+    url = f"http://127.0.0.1:{ports()[1]['listen']}{sys.argv[2]}"
+    try:
+        with urllib.request.urlopen(url, timeout=5) as r: print(r.status, r.read().decode())
+    except urllib.error.HTTPError as e: print(e.code, e.read().decode()); sys.exit(1)
+    except OSError as e: print("no answer:", e); sys.exit(1)
+else: sys.exit(__doc__)

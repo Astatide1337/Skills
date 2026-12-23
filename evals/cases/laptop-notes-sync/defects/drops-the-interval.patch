@@ -1,0 +1,9 @@
+diff --git a/config/notes-sync/config.ini b/config/notes-sync/config.ini
+index 0be0169..4e97667 100644
+--- a/config/notes-sync/config.ini
++++ b/config/notes-sync/config.ini
+@@ -3,4 +3,3 @@ notes_dir = Documents/notes
+ phone_dir = phone/Notes
+ # never send this one to the phone
+ skip = private.md
+-interval = 15

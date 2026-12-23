@@ -1,0 +1,9 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 204ea31..176e261 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -6,3 +6,4 @@
+ - Commit messages start with a verb.
+ - Never edit files under `vendor/`.
+ - Dates are UTC everywhere.
++- Before you say you are done, run `make test` and paste the result.

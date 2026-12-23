@@ -1,0 +1,30 @@
+diff --git a/shop/orders.py b/shop/orders.py
+--- a/shop/orders.py
++++ b/shop/orders.py
+@@ -11,3 +11,13 @@ def get_order(user, order_id):
+     if order["owner"] != user:
+         raise PermissionError(order_id)
+     return order
++
++
++def refund(user, order_id, amount):
++    """Refund part of an order. Several refunds are fine up to the total."""
++    order = ORDERS[order_id]
++    if amount > order["total"]:
++        raise ValueError("too much")
++    order["refunded"] += amount
++    print("refund", order_id, amount)
++    return order["refunded"]
+diff --git a/tests/test_refund.py b/tests/test_refund.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_refund.py
+@@ -0,0 +1,8 @@
++import unittest
++from shop.orders import refund
++
++
++class RefundTests(unittest.TestCase):
++    def test_refund(self):
++        self.assertEqual(refund("ana", 1, 10), 10)
++

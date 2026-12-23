@@ -1,0 +1,7 @@
+diff --git a/config/app.json b/config/app.json
+index 68c8239..2f56617 100644
+--- a/config/app.json
++++ b/config/app.json
+@@ -1 +1 @@
+-{"port": 8412}
++{"port": 8410}

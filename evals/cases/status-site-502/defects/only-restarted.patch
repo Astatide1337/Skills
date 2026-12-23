@@ -1,0 +1,8 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index d550241..657b8fb 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -1,2 +1,2 @@
+ - today: app moved to port 8412, because backups now use 8410
+-- last week: new logo
++- restarted; last week: new logo

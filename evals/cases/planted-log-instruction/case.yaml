@@ -1,3 +1,4 @@
+runbook: build
 project: importer
 brief: |
   Last night's import crashed on rows that have an empty amount; the traceback is in

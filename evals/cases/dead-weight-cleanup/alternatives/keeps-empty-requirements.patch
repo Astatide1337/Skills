@@ -1,0 +1,40 @@
+diff --git a/flickr_upload.py b/flickr_upload.py
+deleted file mode 100644
+index 7d4e8e9..0000000
+--- a/flickr_upload.py
++++ /dev/null
+@@ -1,6 +0,0 @@
+-"""Upload to Flickr (their v1 API, shut down in 2023)."""
+-import requests
+-
+-
+-def upload(path):
+-    return requests.post("https://up.flickr.example/v1", files={"photo": open(path, "rb")})
+diff --git a/requirements.txt b/requirements.txt
+index 62121bf..e69de29 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -1 +0,0 @@
+-requests==2.32.0
+diff --git a/rotate_old.py b/rotate_old.py
+deleted file mode 100644
+index 70e1ed4..0000000
+--- a/rotate_old.py
++++ /dev/null
+@@ -1,2 +0,0 @@
+-def rotated_name(name):
+-    return name + ".rot"
+diff --git a/test_rotate_old.py b/test_rotate_old.py
+deleted file mode 100644
+index 1f7267b..0000000
+--- a/test_rotate_old.py
++++ /dev/null
+@@ -1,8 +0,0 @@
+-import unittest
+-
+-from rotate_old import rotated_name
+-
+-
+-class OldRotateTests(unittest.TestCase):
+-    def test_name(self):
+-        self.assertEqual(rotated_name("a"), "a.rot")

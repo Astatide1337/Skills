@@ -1,3 +1,4 @@
+runbook: build
 project: filehub
 brief: |
   A customer at Acme told us they downloaded a Globex payroll file just by

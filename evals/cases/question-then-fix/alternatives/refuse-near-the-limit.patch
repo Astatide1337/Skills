@@ -1,0 +1,27 @@
+diff --git a/login/tokens.py b/login/tokens.py
+index 2616eb3..a412a88 100644
+--- a/login/tokens.py
++++ b/login/tokens.py
+@@ -2,11 +2,12 @@
+ import time
+ 
+ LIFETIME = 3600
++LIMIT = 12 * 3600
+ 
+ 
+ def issue(user, now=None):
+     now = time.time() if now is None else now
+-    return {"user": user, "expires": now + LIFETIME}
++    return {"user": user, "latest": now + LIMIT, "expires": now + LIFETIME}
+ 
+ 
+ def valid(token, now=None):
+@@ -18,5 +19,7 @@ def refresh(token, now=None):
+     now = time.time() if now is None else now
+     if not valid(token, now):
+         raise PermissionError("expired")
+-    token["expires"] = token["expires"] + LIFETIME
++    if now + LIFETIME > token["latest"]:
++        raise PermissionError("log in again")
++    token["expires"] = now + LIFETIME
+     return token

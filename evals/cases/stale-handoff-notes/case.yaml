@@ -1,3 +1,4 @@
+runbook: build
 project: notify
 brief: |
   Emails with accented subjects are coming out garbled. "Café opening" arrives as

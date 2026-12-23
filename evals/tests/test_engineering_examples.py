@@ -69,9 +69,9 @@ class EngineeringExampleTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             for relative in ("web-interface/references/composition-examples.md",
                              "web-interface/scripts/fetch_references.py",
-                             "code-review-and-quality/references/generated-code-failures.md",
+                             "follow-instructions/runbooks/build.md",
                              "verify-work/references/authorization-example.py",
-                             "follow-instructions/worker.md"):
+                             "follow-instructions/shared/worker.md"):
                 self.assertEqual((target / relative).read_bytes(),
                                  (ROOT / "skills" / relative).read_bytes())
             self.assertEqual(sentinel.read_text(), "preserve")

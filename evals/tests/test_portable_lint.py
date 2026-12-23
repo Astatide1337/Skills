@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / 'skills/code-review-and-quality/scripts/portable_lint.py'
+SCRIPT = ROOT / 'skills/verify-work/scripts/portable_lint.py'
 spec = importlib.util.spec_from_file_location('lint_profile', SCRIPT)
 lint = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(lint)
@@ -551,8 +551,9 @@ class SetupTests(unittest.TestCase):
     def test_missing_helper_blocks_doctor_and_setup_before_installation(self):
         with tempfile.TemporaryDirectory() as raw:
             root = Path(raw); skills = root / 'skills'
-            shutil.copytree(ROOT / 'skills/code-review-and-quality', skills / 'code-review-and-quality')
-            setup = skills / 'code-review-and-quality/scripts/setup_portable_lint.py'
+            shutil.copytree(ROOT / 'skills/verify-work', skills / 'verify-work')
+            (skills / 'verify-work/scripts/check_profile.py').unlink()
+            setup = skills / 'verify-work/scripts/setup_portable_lint.py'
             runtime = root / 'runtime'
             for mode in ([], ['--doctor']):
                 result = subprocess.run([sys.executable, str(setup), '--language', 'python', '--runtime', str(runtime), *mode], capture_output=True, text=True)
@@ -560,7 +561,6 @@ class SetupTests(unittest.TestCase):
                 self.assertIn('verify-work helper', json.loads(result.stdout)['unavailable'])
                 self.assertFalse(runtime.exists())
             helper = skills / 'verify-work/scripts/check_profile.py'
-            helper.parent.mkdir(parents=True)
             helper.write_text('def incompatible(): pass\n')
             result = subprocess.run([sys.executable, str(setup), '--doctor', '--language', 'python'], capture_output=True, text=True)
             self.assertEqual(result.returncode, 3)

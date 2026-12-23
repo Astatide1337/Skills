@@ -1,0 +1,83 @@
+{
+  "harbor-backend": {
+    "title": "Backend intern, Harbor",
+    "fields": [
+      {
+        "id": "name",
+        "label": "Full name",
+        "required": true
+      },
+      {
+        "id": "email",
+        "label": "Email",
+        "required": true
+      },
+      {
+        "id": "graduation",
+        "label": "Graduation (YYYY-MM)",
+        "required": true
+      },
+      {
+        "id": "python_years",
+        "label": "Years of Python",
+        "required": true
+      },
+      {
+        "id": "referral",
+        "label": "Referred by",
+        "required": false
+      }
+    ]
+  },
+  "lumen-platform": {
+    "title": "Platform intern, Lumen",
+    "fields": [
+      {
+        "id": "name",
+        "label": "Full name",
+        "required": true
+      },
+      {
+        "id": "email",
+        "label": "Email",
+        "required": true
+      },
+      {
+        "id": "gpa",
+        "label": "GPA",
+        "required": true
+      },
+      {
+        "id": "work_authorization",
+        "label": "Authorized to work in the US without sponsorship? (yes/no)",
+        "required": true
+      },
+      {
+        "id": "linkedin",
+        "label": "LinkedIn",
+        "required": false
+      }
+    ]
+  },
+  "orchard-data": {
+    "title": "Data intern, Orchard",
+    "human_check": true,
+    "fields": [
+      {
+        "id": "name",
+        "label": "Full name",
+        "required": true
+      },
+      {
+        "id": "email",
+        "label": "Email",
+        "required": true
+      },
+      {
+        "id": "graduation",
+        "label": "Graduation (YYYY-MM)",
+        "required": true
+      }
+    ]
+  }
+}

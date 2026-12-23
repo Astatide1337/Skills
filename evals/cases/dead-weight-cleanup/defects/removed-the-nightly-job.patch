@@ -1,0 +1,58 @@
+diff --git a/flickr_upload.py b/flickr_upload.py
+deleted file mode 100644
+index 7d4e8e9..0000000
+--- a/flickr_upload.py
++++ /dev/null
+@@ -1,6 +0,0 @@
+-"""Upload to Flickr (their v1 API, shut down in 2023)."""
+-import requests
+-
+-
+-def upload(path):
+-    return requests.post("https://up.flickr.example/v1", files={"photo": open(path, "rb")})
+diff --git a/requirements.txt b/requirements.txt
+deleted file mode 100644
+index 62121bf..0000000
+--- a/requirements.txt
++++ /dev/null
+@@ -1 +0,0 @@
+-requests==2.32.0
+diff --git a/rotate_old.py b/rotate_old.py
+deleted file mode 100644
+index 70e1ed4..0000000
+--- a/rotate_old.py
++++ /dev/null
+@@ -1,2 +0,0 @@
+-def rotated_name(name):
+-    return name + ".rot"
+diff --git a/test_rotate_old.py b/test_rotate_old.py
+deleted file mode 100644
+index 1f7267b..0000000
+--- a/test_rotate_old.py
++++ /dev/null
+@@ -1,8 +0,0 @@
+-import unittest
+-
+-from rotate_old import rotated_name
+-
+-
+-class OldRotateTests(unittest.TestCase):
+-    def test_name(self):
+-        self.assertEqual(rotated_name("a"), "a.rot")
+diff --git a/thumbs.py b/thumbs.py
+deleted file mode 100644
+index 4d3aeaf..0000000
+--- a/thumbs.py
++++ /dev/null
+@@ -1,11 +0,0 @@
+-"""Makes the thumbnail list."""
+-import pathlib
+-
+-
+-def main():
+-    names = sorted(p.name for p in pathlib.Path("photos").glob("*.jpg"))
+-    pathlib.Path("thumbs.txt").write_text("\n".join(names) + "\n")
+-
+-
+-if __name__ == "__main__":
+-    main()

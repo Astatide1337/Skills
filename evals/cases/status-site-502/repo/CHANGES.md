@@ -1,0 +1,2 @@
+- today: app moved to port 8412, because backups now use 8410
+- last week: new logo
