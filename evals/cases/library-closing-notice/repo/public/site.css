@@ -1,0 +1,13 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 17px/1.6 Georgia, serif; color: #1d2a33; background: #fbf9f4; }
+.site-header { position: sticky; top: 0; z-index: 5; padding: 14px 20px; background: #14415a; }
+.logo { color: #fff; font-size: 20px; font-weight: 700; text-decoration: none; }
+nav ul { display: flex; gap: 14px; margin: 8px 0 0; padding: 0; list-style: none; white-space: nowrap; }
+nav a { color: #d8e8f0; font: 15px/1.4 Arial, sans-serif; text-decoration: none; }
+nav a:hover, nav a:focus-visible { color: #fff; text-decoration: underline; }
+main { max-width: 720px; margin: 0 auto; padding: 24px 20px 60px; }
+section { padding: 12px 0; scroll-margin-top: 90px; }
+h2 { margin: 0 0 6px; font-size: 24px; }
+.ask { position: fixed; right: 16px; bottom: 16px; z-index: 20; padding: 12px 18px; border: 0; border-radius: 24px; background: #b4472a; color: #fff; font: 600 15px Arial, sans-serif; cursor: pointer; }
+.ask-dialog { max-width: 320px; border: 0; border-radius: 10px; padding: 20px; }
+footer { padding: 20px; text-align: center; color: #5b6a73; font-size: 15px; }

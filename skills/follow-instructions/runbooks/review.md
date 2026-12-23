@@ -12,7 +12,7 @@
 ## Steps
 1. List what the change is supposed to do. Check each claim in the description against the code.
 2. Check out the branch in its own worktree and start the app on a free port with local test data.
-3. Use every changed feature: the normal path, one bad input, and one user without permission where access matters. Then use the features next to it.
+3. Use every changed feature, with `look.py` on changed pages: the normal path, one bad input, and one user without permission where access matters. Then use the features next to it.
 4. Read the diff for wrong results, lost data, missing permission checks, races, and callers that break.
 5. Make each suspected bug happen. If you cannot, drop it or label it unconfirmed.
 6. Look for work the issue asked for that is missing, for tests that could not fail, and for code more complex than the problem.

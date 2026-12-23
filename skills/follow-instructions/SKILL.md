@@ -41,5 +41,6 @@ Start with the result in one plain sentence. Then how you checked it, what is st
 - [Deliver](shared/deliver.md): when code or configuration ships through a PR or MR.
 - [Tests](shared/tests.md): when you add, change or delete tests.
 - [Break rules](scripts/break_rules.py): lists the mistakes in Python code that no test would notice. The tests page says how to run it.
+- [Look](scripts/look.py): `python <this path> <URL, HTML file or video>` takes pictures at phone and desktop width and lists what is broken, covered or cut off. Use it before you call any page or video done.
 - [Long run](shared/long-run.md): when the work lasts over 30 minutes, runs unattended or uses workers.
 - [Worker](shared/worker.md): when another agent gave you this task. Follow it instead of a runbook.

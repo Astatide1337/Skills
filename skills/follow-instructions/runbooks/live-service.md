@@ -10,7 +10,7 @@
 - What changed recently: merges, deploys, image updates, certificates.
 
 ## Steps
-1. See the failure from where a user would: open the page, log in, call the endpoint. Save the exact error and time.
+1. See the failure from where a user would: open the page (`look.py` also lists failed requests and script errors), log in, call the endpoint. Save the exact error and time.
 2. If people are affected, restore service with the smallest step you can undo, such as a rollback. Then find the cause.
 3. Follow the request inward one hop at a time: DNS, certificate, route, login, pod, app, database. Stop at the first hop that is wrong.
 4. Prove the cause by predicting something you have not looked at yet, then looking.
