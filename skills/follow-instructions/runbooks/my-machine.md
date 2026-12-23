@@ -1,6 +1,6 @@
 # My machine
 
-**Use when** something on the owner's laptop, desktop, phone, TV or home network is broken, slow, full, missing, unwanted or needs setting up. Includes "can it" and "why does it".
+**Use when** something on the owner's laptop, desktop, phone, TV or home network is broken, slow, full, missing, unwanted or needs setting up.
 **Not when** the program is one of the owner's own repositories and its code is wrong. Use build.
 **The owner gets** the thing working on their screen, still working after an update and a reboot.
 

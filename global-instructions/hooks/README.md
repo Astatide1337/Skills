@@ -12,12 +12,19 @@ all agent actions safe or prove that every requested outcome is complete.
 
 | Piece | When | Effect |
 |---|---|---|
-| `agent_gates.py session-start` | Session start | Snapshots the repository's working tree, including uncommitted and untracked files, and lists existing Docker containers, images, volumes, custom networks and kind clusters. |
-| `agent_gates.py guard` | Before `Bash`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit` | Snapshots any other repository the tool is about to touch. Refuses `--no-verify`, `git commit -n`, `HUSKY=0`, `SKIP=…`, `core.hooksPath` changes (reads are allowed), commit or merge messages that carry an AI `Co-Authored-By` or `*-Session` trailer, and edits to the gate's state or Claude Code's hook settings. |
+| `agent_gates.py session-start` | Session start | Shows the agent the installed runbook table. Snapshots the repository's working tree, including uncommitted and untracked files, and lists existing Docker containers, images, volumes, custom networks and kind clusters. |
+| `agent_gates.py guard` | Before `Bash`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit` | Snapshots any other repository the tool is about to touch. Refuses `--no-verify`, `git commit -n`, `HUSKY=0`, `SKIP=…`, `core.hooksPath` changes (reads are allowed), commit or merge messages that carry an AI `Co-Authored-By` or `*-Session` trailer, and edits to the gate's state or Claude Code's hook settings. Holds the first call until the agent has opened a runbook. |
 | `agent_gates.py format` | After `Edit`, `Write`, `MultiEdit` | Formats the file with the project's own Biome, Prettier, Ruff or gofmt, when the project configures one. Never runs a binary committed to the repository. |
 | `agent_gates.py stop` | Before the agent stops | For every repository that changed this session, runs the integrity check and the verify command. Blocks failed stops within the retry limit below. Flags local resources the session created and left behind. |
 | `test_integrity.py` | Locally or in CI | Fails on removed tests, new skip/only/todo markers in existing tests, and edits to lint, type, test-runner or verify configuration. Reports workflow edits without failing. |
 | `.github/workflows/test-integrity.yml` | Pull requests in application repositories | Runs the integrity check against the base branch. A human approves an intentional change with a label. |
+
+### The runbook gate
+
+- **What it does.** The session starts with the table from the installed `follow-instructions` skill in context. Until the agent opens one `runbooks/*.md` file, or `shared/worker.md` for delegated work, the guard refuses its shell commands and edits and shows the table again. Listing or naming the files does not count.
+- **It cannot trap an agent.** After 3 refusals the session continues without a runbook.
+- **Who it skips.** Subagents, which work from their parent's brief, machines where the installed skill has no runbooks, and sessions with `AGENT_GATES_RUNBOOK=off`, for scripted runs that need no routing.
+- **What it does not do.** It cannot tell whether the agent chose the right runbook or followed it. The evals measure that.
 
 ### The stop gate
 

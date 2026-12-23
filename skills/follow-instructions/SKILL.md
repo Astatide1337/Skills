@@ -9,6 +9,7 @@ Before you do anything else, pick one runbook, open the file and work its steps 
 
 | What the owner will have at the end | Runbook |
 |---|---|
+| Only an answer, on any topic, and nothing changed: "is it really fixed?", "how does this work?", "which should I buy?" | [understand](runbooks/understand.md) |
 | A visual or audio result judged by eye or ear: page design, video, GIF, sound, image, 3D model | [visual](runbooks/visual.md) |
 | Agents that behave differently: skills, runbooks, `AGENTS.md`, prompts, hooks, bots, agent tools | [agents](runbooks/agents.md) |
 | A verdict on one change, document or app that someone already made | [review](runbooks/review.md) |
@@ -18,9 +19,8 @@ Before you do anything else, pick one runbook, open the file and work its steps 
 | Something done in a website or account: applications, email, forms, bookings, rewards | [errand](runbooks/errand.md) |
 | Changed code or text in a repository: feature, bug fix, issue, refactor, rewrite, new project | [build](runbooks/build.md) |
 | A decision or a plan for something not built yet | [plan](runbooks/plan.md) |
-| An answer, and nothing changed | [understand](runbooks/understand.md) |
 
-Choose by the result, not by the first verb. "Look into why login fails" ends in a working login, so it is live-service. "Can my TV do this?" is my-machine. When two rows fit, take the higher one. When the request moves on to a different result, open that runbook and name it.
+Choose by the result, not by the first verb. "Why does login fail?" is a complaint that ends in a working login, so it is live-service. When two rows fit, take the higher one. When the request moves on to a different result, open that runbook and name it.
 
 ## Rules in every runbook
 
