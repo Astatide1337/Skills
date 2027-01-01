@@ -28,7 +28,8 @@ def main():
 
         work = Path(tmp)
         (work / "input").mkdir()
-        (work / "input/test.ps1").write_bytes(source)
+        (work / "input/check.ps1").write_bytes(source)
+        shutil.copyfile(Path(__file__).resolve().with_name("windows-test.ps1"), work / "input/test.ps1")
         run("xorriso", "-as", "mkisofs", "-quiet", "-J", "-o", "input.iso", "input")
         run("qemu-img", "create", "-f", "qcow2", "-F", "qcow2", "-b", base / "base.qcow2", "disk")
         shutil.copyfile(base / "vars.fd", work / "vars.fd")
@@ -55,12 +56,15 @@ def main():
                     "-drive", "file=input.iso,media=cdrom,index=1,readonly=on")
             finally:
                 tpm.terminate()
-        lines = (work / "serial.log").read_text(errors="replace").splitlines()
-        for i, line in enumerate(lines):
-            if line.strip() in ("TEST-PASS", "TEST-FAIL"):
-                print(*lines[i:], sep="\n")
-                return int(line.strip() != "TEST-PASS")
-        raise RuntimeError("Windows did not return a result")
+        return result((work / "serial.log").read_text(errors="replace").splitlines())
+
+
+def result(lines):
+    for i, line in enumerate(lines):
+        if line.strip() in ("TEST-PASS", "TEST-FAIL"):
+            print(*lines[i:], sep="\n")
+            return int(line.strip() != "TEST-PASS" or lines[-1].strip() != "AGENT-EXIT=0")
+    raise RuntimeError("Windows did not return a result")
 
 
 if __name__ == "__main__":

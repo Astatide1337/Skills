@@ -9,7 +9,7 @@
   base, EFI variables and TPM state live together in
   `~/.local/share/agent-windows/{base.qcow2,vars.fd,tpm}`. A new qcow2 overlay
   and separate firmware and TPM copies are discarded after each run. Renew an
-  expired evaluation with authorized media or a licensed image. The guest must
+  expired evaluation with authorized media or a licensed image. Install windows-worker.cmd in the test account Startup folder. The guest must
   run test.ps1 from CD on login, send TEST-PASS or TEST-FAIL followed by output
   to COM1, then shut down. Keep the base private and offline.
 - `verified-push` is an opt-in Git pre-push hook for checkouts without hosted
