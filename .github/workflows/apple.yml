@@ -28,4 +28,6 @@ jobs:
         run: |
           set -eo pipefail
           xcodebuild -version
-          xcodebuild test -scheme Editor -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.5' -parallel-testing-enabled NO
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+          xcodebuild test -project HostedEditor.xcodeproj -scheme HostedEditor -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.5' -parallel-testing-enabled NO
