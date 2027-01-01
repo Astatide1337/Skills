@@ -15,6 +15,12 @@
 - Run `agent-android` in a task terminal for a fresh Docker Android 14 emulator.
   Analytics are disabled. Each run uses its own internal Docker network without internet access. Use the printed transport for builds and instrumentation tests.
   Stop the launcher when done. For interactive tests select that transport in T3 Device. Use Local_API_35 for Android 15.
+- The existing Dockur macOS guest is persistent and shared. Use only on a
+  separately authorized host. Check whether it is in use before starting it
+  with `docker start agent-macos-macos-1`. Open http://127.0.0.1:8006 locally.
+  Shut down from the Apple menu when finished if you started it. No personal
+  accounts or secrets. Its disk is in `~/.local/share/agent-macos`.
+  `macos.yml` records the pinned configuration. It requires the cached image.
 - `verified-push` is an opt-in Git pre-push hook for checkouts without hosted
   branch protection. Install by symlinking the hook to the executable in a
   trusted versioned copy of this tree. Never replace existing hooks. It checks
