@@ -245,7 +245,8 @@ them for their respective review tools.
 
 For T3 timing, run `python3 -I scripts/t3_latency.py` from the installed
 `follow-instructions` skill. It reads the current thread in the local v2 database
-and prints tool names and elapsed seconds. Use `--help` for column order and
+and prints tool names and elapsed seconds. When the provider omits
+`T3CODE_THREAD_ID`, use `--thread THREAD_ID`. Use `--help` for column order and
 `--all` for a full history scan. Calls overlap and include waits.
 
 The Lestatide sources in `scripts/lestatide/` and `global-instructions/lestatide.md`

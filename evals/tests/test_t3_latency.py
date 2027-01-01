@@ -56,3 +56,23 @@ class Latency(unittest.TestCase):
                 "shell": [1, 0, 0.0, 0.0, 0.0, 0.0]}})
         self.assertIn("subagent", json.loads(self.run_cli("--all", thread="").stdout)["tools"])
         self.assertEqual(self.db.read_bytes(), before)
+
+    def test_explicit_scope_and_native_tools(self):
+        kinds = ("web_search", "file_search", "file_change")
+        with sqlite3.connect(self.db) as db:
+            db.execute("create table orchestration_v2_projection_turn_items(thread_id,type,status,payload_json)")
+            raw = json.dumps(dict(startedAt="2026-01-01T00:00:00Z", completedAt="2026-01-01T00:00:01Z"))
+            for kind in kinds:
+                db.execute("insert into orchestration_v2_projection_turn_items values('one',?,'completed',?)",
+                           (kind, raw))
+            db.execute("insert into orchestration_v2_projection_turn_items values('two','subagent','completed',?)",
+                       (raw,))
+        expected = {kind: [1, 0, 1, 1, 1, 1] for kind in kinds}
+        self.assertEqual(json.loads(self.run_cli().stdout)["tools"], expected)
+        for env in ("", "two"):
+            result = self.run_cli("--thread", "one", thread=env)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["tools"], expected)
+        self.assertIn("--thread", self.run_cli(thread="").stderr)
+        self.assertNotEqual(self.run_cli("--thread", "one", "--all").returncode, 0)
+        self.assertNotEqual(self.run_cli("--thread", "").returncode, 0)

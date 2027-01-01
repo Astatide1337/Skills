@@ -14,7 +14,8 @@ from statistics import median
 
 def report(db, thread):
     sql = """SELECT type, status, payload_json FROM orchestration_v2_projection_turn_items
-             WHERE type IN ('command_execution', 'dynamic_tool', 'subagent')"""
+             WHERE type IN ('command_execution', 'dynamic_tool', 'subagent',
+                            'web_search', 'file_search', 'file_change')"""
     if thread:
         sql += " AND thread_id = ?"
     durations = defaultdict(list)
@@ -30,9 +31,9 @@ def report(db, thread):
         except (KeyError, TypeError, ValueError):
             excluded += 1
             continue
-        name = {"command_execution": "shell", "subagent": "subagent"}.get(kind)
-        if not name:
-            name = item.get("toolName") or "dynamic_tool"
+        name = "shell" if kind == "command_execution" else kind
+        if kind == "dynamic_tool":
+            name = item.get("toolName") or kind
         durations[name].append((end - start).total_seconds())
         failed[name] += status == "failed"
     tools = {}
@@ -46,11 +47,14 @@ def report(db, thread):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--all", action="store_true", help="scan all local threads instead of the current one")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--thread", metavar="THREAD_ID", default=os.getenv("T3CODE_THREAD_ID"),
+                       help="select one thread, overriding T3CODE_THREAD_ID")
+    scope.add_argument("--all", action="store_true", help="scan all local threads instead of the current one")
     args = parser.parse_args()
-    thread = None if args.all else os.getenv("T3CODE_THREAD_ID")
+    thread = None if args.all else args.thread
     if not thread and not args.all:
-        parser.error("run inside T3 Code or explicitly select --all")
+        parser.error("provide --thread THREAD_ID when T3CODE_THREAD_ID is absent, or explicitly select --all")
     path = Path.home() / ".t3/userdata/statev2.sqlite"
     try:
         db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
