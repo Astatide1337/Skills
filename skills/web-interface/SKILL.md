@@ -95,7 +95,8 @@ the surface.
   navigation; add ARIA only when native semantics do not cover the need.
 - Give every interactive control an accessible name, visible focus treatment,
   keyboard operation, and a usable target. Preserve or return focus for
-  overlays where appropriate.
+  overlays where appropriate. In short editing dialogs, start focus on the
+  first editable field. Test entry, Escape and focus return.
 - Give form fields real labels, appropriate input types and autocomplete,
   inline validation feedback, and a clear pending/error result. Do not block
   paste or rely on placeholders as labels.
