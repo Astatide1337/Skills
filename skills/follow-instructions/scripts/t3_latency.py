@@ -53,8 +53,9 @@ def report(db, thread, measure_overlap=False):
         name = "shell" if kind == "command_execution" else kind
         if kind == "dynamic_tool":
             name = item.get("toolName") or kind
-        if measure_overlap and name not in {"AskUserQuestion", "t3-code.request_secret"}:
-            group = int(kind == "subagent" or name in {"t3-code.delegate_task", "t3-code-direct.delegate_task"})
+        event_name = name.removeprefix("mcp__").replace("__", ".")
+        if measure_overlap and event_name not in {"AskUserQuestion", "t3-code.request_secret"}:
+            group = int(kind == "subagent" or event_name in {"t3-code.delegate_task", "t3-code-direct.delegate_task"})
             events.extend([(start.timestamp(), group, 1), (end.timestamp(), group, -1)])
         durations[name].append((end - start).total_seconds())
         failed[name] += status == "failed"

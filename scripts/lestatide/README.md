@@ -15,7 +15,8 @@
 - `verified-push` is an opt-in Git pre-push hook for checkouts without hosted
   branch protection. Install by symlinking the hook to the executable in a
   trusted versioned copy of this tree. Never replace existing hooks. It checks
-  one clean, checked-out revision per push, including linked worktrees. Multiple
+  one clean, checked-out revision per push, including linked worktrees within trusted paths.
+  For a worktree outside home, set AGENT_GATES_TRUSTED to its exact trusted path. Multiple
   refs for that commit share a check. Delete-only pushes need no test. Inspect
   the output and run separate behavioral checks. Local hooks cover ordinary Git
   pushes only. API writes and other machines need independent enforcement.

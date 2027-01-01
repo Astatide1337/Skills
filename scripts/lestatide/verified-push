@@ -14,10 +14,10 @@ def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
 
 
-def check(head):
+def check(head, *, after=False):
     if git("rev-parse", "HEAD") != head:
         raise SystemExit("Verification requires the pushed commit checked out here.")
-    if git("status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none"):
+    if git("status", "--porcelain=v1", "--untracked-files=no" if after else "--untracked-files=all", "--ignore-submodules=none"):
         raise SystemExit("Verification requires a clean checkout of the pushed commit.")
 
 
@@ -49,7 +49,7 @@ def main():
     if not passed:
         print(output[-3000:], file=sys.stderr)
         raise SystemExit("Push blocked by verification.")
-    check(head)
+    check(head, after=True)
     print(f"Verified {head} with {command}", file=sys.stderr)
 
 

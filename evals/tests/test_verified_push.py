@@ -14,9 +14,9 @@ class Push(unittest.TestCase):
             repo = root / "demo"
             repo.mkdir()
 
-            def git(*args, ok=True):
-                p = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True,
-                                   env={**os.environ, "AGENT_GATES_TRUSTED": str(repo),
+            def git(*args, ok=True, cwd=None, trusted=None):
+                p = subprocess.run(["git", *args], cwd=cwd or repo, capture_output=True, text=True,
+                                   env={**os.environ, "AGENT_GATES_TRUSTED": str(trusted or repo),
                                         "AGENT_VERIFY_CMD": "true"})
                 self.assertEqual(p.returncode == 0, ok, p.stderr)
                 return p.stdout.strip()
@@ -32,7 +32,7 @@ class Push(unittest.TestCase):
             git("init", "--bare", "-q", "../remote")
             git("remote", "add", "origin", "../remote")
             (repo / ".git/hooks/pre-push").symlink_to(HOOK)
-            (repo / "Makefile").write_text("verify:\n\t@echo run >>../calls\n\t@grep -qx ok value\n")
+            (repo / "Makefile").write_text("verify:\n\t@echo run >>../calls\n\t@grep -qx ok value\n\t@touch artifact.log\n")
             failed = commit("broken")
             git("push", "origin", "main", ok=False)
             self.assertEqual(git("ls-remote", "origin"), "")
@@ -44,3 +44,15 @@ class Push(unittest.TestCase):
             git("push", "origin", "HEAD:refs/heads/dirty", ok=False)
             git("push", "origin", ":refs/heads/test")
             self.assertEqual((root / "calls").read_text().splitlines(), ["run", "run"])
+            self.assertTrue((repo / "artifact.log").is_file())
+            git("restore", "value")
+            git("push", "origin", "HEAD:refs/heads/untracked", ok=False)
+            (repo / "artifact.log").unlink()
+            sibling = root / "sibling"
+            git("worktree", "add", "--detach", str(sibling))
+            git("push", "origin", "HEAD:refs/heads/linked", cwd=sibling, ok=False)
+            git("push", "origin", "HEAD:refs/heads/linked", cwd=sibling, trusted=sibling)
+            (repo / "Makefile").write_text("verify:\n\t@echo changed > value\n")
+            commit("ok")
+            git("push", "origin", "HEAD:refs/heads/modified", ok=False)
+            self.assertEqual((repo / "value").read_text().strip(), "changed")
