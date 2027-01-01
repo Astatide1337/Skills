@@ -8,12 +8,29 @@ permissions:
 jobs:
   apple:
     if: github.actor == 'Astatide1337' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Select newest stable Xcode 27
+        run: |
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import re
+          from pathlib import Path
+          versions = {}
+          for app in Path("/Applications").glob("Xcode_27*.app"):
+              match = re.fullmatch(r"Xcode_(27(?:\.\d+)*)\.app", app.resolve().name)
+              if match:
+                  versions[tuple(map(int, match[1].split(".")))] = app.resolve()
+          print(f"DEVELOPER_DIR={versions[max(versions)]}/Contents/Developer")
+          PY
+      - name: Report Apple platform versions
+        run: |
+          sw_vers
+          defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
+          xcrun --sdk iphonesimulator --show-sdk-version
       - name: AppKit on macOS
         working-directory: evals/platform/apple
         run: swift test
@@ -30,4 +47,4 @@ jobs:
           xcodebuild -version
           command -v xcodegen || brew install xcodegen
           xcodegen generate
-          xcodebuild test -project HostedEditor.xcodeproj -scheme HostedEditor -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.5' -parallel-testing-enabled NO
+          xcodebuild test -quiet -project HostedEditor.xcodeproj -scheme HostedEditor -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=latest' -parallel-testing-enabled NO
