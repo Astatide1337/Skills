@@ -304,6 +304,7 @@ out of receipts.
 | Pure code change | Relevant tests/checks and final diff review. Without native lint, use [portable lint](references/portable-lint.md) |
 | Bug fix | Original reproduction fails before the fix and passes after it, plus a regression check |
 | API/backend | [API/backend contract procedure](references/api-backend-contracts.md), contract tests and a real request/response when practical |
+| Platform | On Lestatide use `agent-windows check.ps1` for offline Windows checks. For UIKit on Linux, `isim` provides compatibility only. Skills’ Apple verification workflow tests AppKit, Safari and iOS Simulator fixtures. Run the actual product checks for product claims. |
 | UI | [React feature delivery](../web-interface/references/react-feature-delivery.md), browser/app interaction and inspected screenshots |
 | Motion/animation | UI checks and a recorded, watched video |
 | CI | Actual remote job result |

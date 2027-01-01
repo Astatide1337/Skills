@@ -1,0 +1,57 @@
+#!/usr/bin/env -S python3 -I
+"""Git pre-push for explicitly enrolled repositories lacking hosted protection."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "global-instructions/hooks"))
+import agent_gates
+import desktop_checks
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], text=True).strip()
+
+
+def check(head, *, after=False):
+    if git("rev-parse", "HEAD") != head:
+        raise SystemExit("Verification requires the pushed commit checked out here.")
+    if git("status", "--porcelain=v1", "--untracked-files=no" if after else "--untracked-files=all", "--ignore-submodules=none"):
+        raise SystemExit("Verification requires a clean checkout of the pushed commit.")
+
+
+def main():
+    revisions = set()
+    for line in sys.stdin:
+        _, sha, _, _ = line.split()
+        if sha.strip("0"):
+            revisions.add(git("rev-parse", "--verify", sha + "^{commit}"))
+    if not revisions:
+        return
+    if len(revisions) != 1:
+        raise SystemExit("Push one revision per verified checkout.")
+    root = Path.cwd()
+    if not agent_gates.trusted(root):
+        raise SystemExit("Push verification unavailable outside trusted workspaces.")
+    head = revisions.pop()
+    check(head)
+    for key in ("AGENT_VERIFY_CMD", "GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_PREFIX"):
+        os.environ.pop(key, None)
+    command = agent_gates.verify_command(root)
+    if not command:
+        # Linked checkouts share the original repository's Git directory.
+        original = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent
+        command = desktop_checks.fallback(original)
+    if not command:
+        raise SystemExit("No verification command for this checkout.")
+    passed, output = agent_gates.run_verify(root, command, input_data=b"")
+    if not passed:
+        print(output[-3000:], file=sys.stderr)
+        raise SystemExit("Push blocked by verification.")
+    check(head, after=True)
+    print(f"Verified {head} with {command}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
