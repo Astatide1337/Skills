@@ -5,7 +5,7 @@ description: "Picks the runbook for a request. Use at the start of every task: c
 
 # Follow instructions
 
-Before you do anything else, pick one runbook, open the file and work its steps in order. Name it in the first line of your first message, like "Runbook: build", so the owner can correct the choice.
+Pick one runbook and follow it in order. Open it unless the unchanged file is already loaded this turn. Name it in the first line of your first message, like "Runbook: build", so the owner can correct the choice.
 
 | What the owner wants in the end | Runbook |
 |---|---|

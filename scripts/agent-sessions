@@ -1,0 +1,8 @@
+#!/bin/sh
+# Install in ~/.local/bin on agent hosts with the follow-instructions skill.
+set -eu
+py=/usr/bin/python3.14
+if [ ! -x "$py" ]; then
+    py="$HOME/.local/share/uv/python/cpython-3.14-linux-x86_64-gnu/bin/python3.14"
+fi
+exec "$py" -I "$HOME/.agents/skills/follow-instructions/scripts/sessions.py" "$@"
