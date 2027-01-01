@@ -1,8 +1,8 @@
 # Local verification on Lestatide
 
 - `agent-windows check.ps1` runs one trusted self-contained script in a
-  disposable Dockur Windows 11 Enterprise evaluation VM. Use ASCII or UTF-8 with BOM,
-  set `$ErrorActionPreference = 'Stop'`, and exit nonzero on failure.
+  disposable Dockur Windows 11 Enterprise evaluation VM. Use ASCII or UTF-8 with BOM.
+  Reserve the `AGENT-EXIT=` prefix for the runner, set `$ErrorActionPreference = 'Stop'`, and exit nonzero on failure.
   The guest has no network or shared folders. Use only for Windows behavior.
   Allow 8 GiB per worker. The ten-minute timeout includes boot.
 - Docker and /dev/kvm are required. The powered-off
@@ -13,7 +13,7 @@
   run test.ps1 from CD on login, send TEST-PASS or TEST-FAIL followed by output
   to COM1, then shut down. Keep the base private and offline.
 - Run `agent-android` in a task terminal for a fresh Docker Android 14 emulator.
-  Use the printed loopback transport for builds and instrumentation tests.
+  Analytics are disabled. Each run uses its own internal Docker network without internet access. Use the printed transport for builds and instrumentation tests.
   Stop the launcher when done. For interactive tests select that transport in T3 Device. Use Local_API_35 for Android 15.
 - `verified-push` is an opt-in Git pre-push hook for checkouts without hosted
   branch protection. Install by symlinking the hook to the executable in a
