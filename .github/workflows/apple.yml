@@ -47,4 +47,4 @@ jobs:
           xcodebuild -version
           command -v xcodegen || brew install xcodegen
           xcodegen generate
-          xcodebuild test -project HostedEditor.xcodeproj -scheme HostedEditor -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=latest' -parallel-testing-enabled NO
+          xcodebuild test -quiet -project HostedEditor.xcodeproj -scheme HostedEditor -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=latest' -parallel-testing-enabled NO
