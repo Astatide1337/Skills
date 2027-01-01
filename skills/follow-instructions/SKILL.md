@@ -39,7 +39,7 @@ Start with the result in one plain sentence. Then how you checked it, what is st
 
 ## Shared steps
 
-- [Pick up](shared/pickup.md): when the request continues earlier work or another session.
+- [Pick up](shared/pickup.md): when continuing earlier work. For local Codex counts, run `agent-sessions --count DIR ...` once with all roots. Check row order and 0 ≤ compressed ≤ total. If missing, try `~/.local/bin/agent-sessions`. No home search or per-root recount.
 - [Deliver](shared/deliver.md): when code or configuration ships through a PR or MR.
 - [Tests](shared/tests.md): when you add, change or delete tests.
 - [Break rules](scripts/break_rules.py): lists the mistakes in Python code that no test would notice. The tests page says how to run it.
