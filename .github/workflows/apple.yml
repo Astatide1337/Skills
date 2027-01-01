@@ -27,6 +27,13 @@ jobs:
         working-directory: evals/platform/apple
         run: |
           set -eo pipefail
-          id=$(xcodebuild -scheme Editor -showdestinations | sed -nE '/platform:iOS Simulator,.*name:iPhone/s/.*id:([A-Fa-f0-9-]{36}).*/\1/p' | sed -n '1p')
+          xcodebuild -version
+          xcodebuild -scheme Editor -showdestinations 2>&1 | tee "$RUNNER_TEMP/destinations"
+          id=$(grep -i 'iPhone' "$RUNNER_TEMP/destinations" | grep -Eo '[0-9a-fA-F-]{36}' | sed -n '1p' || true)
+          if [[ -z "$id" ]]; then
+            xcodebuild -downloadPlatform iOS
+            xcodebuild -scheme Editor -showdestinations 2>&1 | tee "$RUNNER_TEMP/destinations"
+            id=$(grep -i 'iPhone' "$RUNNER_TEMP/destinations" | grep -Eo '[0-9a-fA-F-]{36}' | sed -n '1p')
+          fi
           test -n "$id"
           xcodebuild test -scheme Editor -destination "platform=iOS Simulator,id=$id" -parallel-testing-enabled NO
