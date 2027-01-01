@@ -380,7 +380,8 @@ def verify_command(root: Path) -> list[str] | str | None:
             for line in file.read_text(errors="replace").splitlines()
         ):
             return [runner, "verify"]
-    return None
+    from desktop_checks import fallback
+    return fallback(root)
 
 
 def trusted(root: Path) -> bool:

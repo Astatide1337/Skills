@@ -21,7 +21,7 @@ class SessionLookup(unittest.TestCase):
     def lookup(self, *args):
         return subprocess.run(
             [sys.executable, "-I", SCRIPT, *args, self.home],
-            env={**os.environ, "HOME": str(self.home)}, capture_output=True, text=True,
+            env={**os.environ, "HOME": str(self.home)}, capture_output=True, text=True, timeout=10,
         )
 
     def test_only_original_directory(self):
@@ -83,3 +83,45 @@ class SessionLookup(unittest.TestCase):
         (self.logs / "broken.jsonl").write_bytes(b"{}")
         failed = self.lookup("--count", missing)
         self.assertEqual((failed.returncode, failed.stdout), (1, ""))
+
+    def test_count_cache_private_invalidated_and_optional(self):
+        log = self.logs / "one.jsonl"
+        log.write_bytes(self.header)
+        self.assertEqual(self.lookup("--count").stdout, "total=1 zst=0\n")
+        cache = self.home / ".cache/agent-session-counts.json"
+        self.assertEqual(cache.stat().st_mode & 0o777, 0o600)
+        self.assertNotIn(str(self.home), cache.read_text())
+        self.assertEqual(self.lookup("--count").stdout, "total=1 zst=0\n")
+        cache.write_text("{")
+        self.assertEqual(self.lookup("--count").stdout, "total=1 zst=0\n")
+        log.write_bytes(self.header.replace(b'"}', b'/sub"}'))
+        self.assertEqual(self.lookup("--count").stdout, "total=0 zst=0\n")
+        log.unlink()
+        self.assertEqual(self.lookup("--count").stdout, "total=0 zst=0\n")
+        cache.unlink()
+        cache.mkdir()
+        self.assertEqual(self.lookup("--count").stdout, "total=0 zst=0\n")
+
+    def test_hit_reuses_all_counts_and_never_supplies_listing(self):
+        log = self.logs / "sub.jsonl"
+        log.write_bytes(self.header.replace(b'"}', b'/sub"}'))
+        self.assertEqual(self.lookup("--count").stdout, "total=0 zst=0\n")
+        cache = self.home / ".cache/agent-session-counts.json"
+        self.assertEqual(cache.parent.stat().st_mode & 0o777, 0o700)
+        identity = cache.stat().st_ino
+        warm = self.lookup("--count", self.home / "sub")
+        self.assertEqual(warm.returncode, 0)
+        self.assertEqual(warm.stdout, "total=1 zst=0\ntotal=0 zst=0\n")
+        self.assertEqual(cache.stat().st_ino, identity)
+        self.assertEqual(self.lookup().stdout, "")
+        saved = json.loads(cache.read_text())
+        self.assertEqual(list(saved[1].values()), [[1, 0]])
+        saved[1].clear()
+        cache.write_text(json.dumps(saved))
+        self.assertEqual(self.lookup("--count", self.home / "sub").stdout, warm.stdout)
+        log.write_text('{"type":"session_meta","payload":{"cwd":42}}')
+        self.assertEqual(self.lookup("--count").returncode, 1)
+        self.assertIn("invalid working directory", self.lookup("--count").stderr)
+        cache.unlink()
+        os.mkfifo(cache)
+        self.assertEqual(self.lookup("--count").returncode, 1)

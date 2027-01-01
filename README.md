@@ -267,3 +267,18 @@ and `webkit`. Each run uses a new display. After loading a local fixture it
 disconnects the browser context, checks keyboard and touch at two widths and
 challenges focus, dismissal and overflow checks with planted defects.
 This covers browser engines and simulated touch, not native mobile apps or Safari.
+
+Run `python evals/delivery.py` for a six-output brief. Give only that output to
+the model. Score answers with `python evals/delivery.py answer.json`. This tests
+exact constraints on small artifacts. Pair it with real project and browser tests.
+
+Repeated `agent-sessions --count` queries reuse a private, disposable
+`~/.cache/agent-session-counts.json` file containing hashes and counts. A change
+to session membership, file identity, size or change time invalidates the cache.
+Listing session paths always reads the headers.
+
+Build the Android WebView reference with `bash evals/android-dialog.sh` (SDK 36,
+build tools 36.0.0). Use the printed directory's `shipping.apk` on a disposable
+emulator. In T3 Device open `local.evidence.dialogtest`, edit City, close and
+reopen. Check focus returns to Edit and the value survives. Remove the package
+and printed directory. This checks WebView, not a native Safari or Chrome app.
