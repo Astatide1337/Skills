@@ -16,7 +16,9 @@
   Analytics are disabled. Each run uses its own internal Docker network without internet access. Use the printed transport for builds and instrumentation tests.
   Stop the launcher when done. For interactive tests select that transport in T3 Device. Use Local_API_35 for Android 15.
 - The existing Dockur macOS guest is persistent and shared. Use only on a
-  separately authorized host. Check whether it is in use before starting it
+  separately authorized host. It has outbound network access. If
+  `docker inspect -f "{{.State.Running}}" agent-macos-macos-1` prints true,
+  leave the existing session alone. Otherwise start it
   with `docker start agent-macos-macos-1`. Open http://127.0.0.1:8006 locally.
   Shut down from the Apple menu when finished if you started it. No personal
   accounts or secrets. Its disk is in `~/.local/share/agent-macos`.

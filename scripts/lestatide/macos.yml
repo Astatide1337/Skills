@@ -7,7 +7,7 @@ services:
       agent.task: dockmac
     environment:
       VERSION: "15"
-      CPU_CORES: "4"
+      CPU_CORES: "1"
       RAM_SIZE: "8G"
       DISK_SIZE: "64G"
       DISK_FMT: qcow2
