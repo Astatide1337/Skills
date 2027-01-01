@@ -82,6 +82,7 @@ class Latency(unittest.TestCase):
             db.execute("create table orchestration_v2_projection_turn_items(thread_id,type,status,payload_json)")
             for kind, name, a, b in [
                 ("subagent", "", 0, 10), ("dynamic_tool", "t3-code.delegate_task", 5, 15),
+                ("dynamic_tool", "t3-code-direct.delegate_task", 14, 17),
                 ("command_execution", "", 4, 8), ("web_search", "", 7, 12),
                 ("dynamic_tool", "t3-code.request_secret", 1, 14),
             ]:
@@ -90,5 +91,5 @@ class Latency(unittest.TestCase):
                 db.execute("insert into orchestration_v2_projection_turn_items values('one',?,'completed',?)",
                            (kind, json.dumps(payload)))
         self.assertEqual(json.loads(self.run_cli("--overlap").stdout)["overlap"],
-                         {"delegation_seconds": 15, "with_other_tools_seconds": 8, "without_other_tools_seconds": 7})
+                         {"delegation_seconds": 17, "with_other_tools_seconds": 8, "without_other_tools_seconds": 9})
         self.assertNotEqual(self.run_cli("--overlap", "--all").returncode, 0)

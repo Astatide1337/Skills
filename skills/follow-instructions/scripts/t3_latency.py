@@ -54,7 +54,7 @@ def report(db, thread, measure_overlap=False):
         if kind == "dynamic_tool":
             name = item.get("toolName") or kind
         if measure_overlap and name not in {"AskUserQuestion", "t3-code.request_secret"}:
-            group = int(kind == "subagent" or name == "t3-code.delegate_task")
+            group = int(kind == "subagent" or name in {"t3-code.delegate_task", "t3-code-direct.delegate_task"})
             events.extend([(start.timestamp(), group, 1), (end.timestamp(), group, -1)])
         durations[name].append((end - start).total_seconds())
         failed[name] += status == "failed"
