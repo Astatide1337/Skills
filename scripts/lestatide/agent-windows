@@ -8,7 +8,7 @@ import signal
 import subprocess
 import sys
 import tempfile
-import time
+import uuid
 
 
 def main():
@@ -17,53 +17,51 @@ def main():
     args = parser.parse_args()
     source = args.script.read_bytes()
     base = Path.home() / ".local/share/agent-windows"
-    tools = Path.home() / ".local/opt/agent-virt/usr"
-    env = dict(os.environ, LD_LIBRARY_PATH=f"{tools}/lib:{tools}/lib/swtpm",
-               QEMU_MODULE_DIR=str(tools / "lib/qemu"))
+    image = "dockurr/windows@sha256:16fd7c39a3e48bb946d29c59dc6015942e5b900a1fa5d7e5552053bfc48ee2ea"
+    name = "agent-windows-" + uuid.uuid4().hex
     os.umask(0o077)
-    with tempfile.TemporaryDirectory(prefix="agent-windows-", dir="/var/tmp") as tmp:
-        def run(tool, *cmd):
-            subprocess.run([tools / "bin" / tool, *cmd], cwd=tmp, env=env, check=True,
-                           timeout=600, stdout=subprocess.DEVNULL)
-
+    with tempfile.TemporaryDirectory(prefix=name, dir="/var/tmp") as tmp:
         work = Path(tmp)
         (work / "input").mkdir()
         (work / "input/check.ps1").write_bytes(source)
         shutil.copyfile(Path(__file__).resolve().with_name("windows-test.ps1"), work / "input/test.ps1")
-        run("xorriso", "-as", "mkisofs", "-quiet", "-J", "-o", "input.iso", "input")
-        run("qemu-img", "create", "-f", "qcow2", "-F", "qcow2", "-b", base / "base.qcow2", "disk")
-        shutil.copyfile(base / "vars.fd", work / "vars.fd")
-        shutil.copytree(base / "tpm", work / "tpm")
-        with subprocess.Popen([tools / "bin/swtpm", "socket", "--tpm2", "--tpmstate", "dir=tpm",
-                               "--ctrl", "type=unixio,path=tpm.sock"], cwd=tmp, env=env) as tpm:
-            try:
-                for _ in range(100):
-                    if (work / "tpm.sock").is_socket():
-                        break
-                    if tpm.poll() is not None:
-                        raise RuntimeError("TPM failed")
-                    time.sleep(.05)
-                run("qemu-system-x86_64", "-L", tools / "share/qemu", "-machine",
-                    "q35,accel=kvm,smm=on", "-global", "driver=cfi.pflash01,property=secure,value=on",
-                    "-cpu", "host", "-smp", "4", "-m", "8192", "-no-user-config",
-                    "-nic", "none", "-display", "none", "-vga", "std", "-rtc", "base=localtime",
-                    "-serial", "file:serial.log", "-chardev", "socket,id=tpm,path=tpm.sock",
-                    "-tpmdev", "emulator,id=emu,chardev=tpm", "-device", "tpm-tis,tpmdev=emu",
-                    "-drive", "if=pflash,format=raw,unit=0,readonly=on,file=" +
-                    str(tools / "share/edk2/x64/OVMF_CODE.secboot.4m.fd"),
-                    "-drive", "if=pflash,format=raw,unit=1,file=vars.fd",
-                    "-drive", "file=disk,format=qcow2,if=ide,index=0",
-                    "-drive", "file=input.iso,media=cdrom,index=1,readonly=on")
-            finally:
-                tpm.terminate()
-        return result((work / "serial.log").read_text(errors="replace").splitlines())
+        # Keep the original guest identity and discard all writes at shutdown.
+        setup = """
+cd /storage
+touch windows.boot
+cp /base/vars.fd windows.vars
+cp -r /base/tpm /tmp/tpm
+swtpm socket --tpm2 --tpmstate dir=/tmp/tpm --ctrl type=unixio,path=/tmp/agent.sock -d
+genisoimage -quiet -J -o input.iso input
+qemu-img create -f qcow2 -F qcow2 -b /base/base.qcow2 data.qcow2
+exec /usr/bin/tini -s /run/entry.sh
+"""
+        hardware = ("-drive file=/storage/input.iso,media=cdrom,readonly=on "
+                    "-chardev socket,id=tpm,path=/tmp/agent.sock "
+                    "-tpmdev emulator,id=emu,chardev=tpm -device tpm-tis,tpmdev=emu")
+        try:
+            output = subprocess.run([
+                "docker", "run", "--rm", "--name", name, "--label", "agent.task=" + name,
+                "--device", "/dev/kvm", "--network", "none",
+                "--mount", f"type=bind,src={base},dst=/base,readonly",
+                "--mount", f"type=bind,src={tmp},dst=/storage",
+                "-e", "NETWORK=N", "-e", "RAM_SIZE=8G", "-e", "CPU_CORES=4",
+                "-e", "DISK_SIZE=64G", "-e", "DISK_TYPE=sata", "-e", "DISK_FMT=qcow2",
+                "-e", "TPM=N",
+                "-e", "ARGUMENTS=" + hardware, "--entrypoint", "/bin/bash", image, "-ec", setup,
+            ], timeout=600, check=True, stdout=subprocess.PIPE).stdout
+        finally:
+            subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=30)
+        return result(output.decode(errors="replace").splitlines())
 
 
 def result(lines):
     for i, line in enumerate(lines):
         if line.strip() in ("TEST-PASS", "TEST-FAIL"):
             print(*lines[i:], sep="\n")
-            return int(line.strip() != "TEST-PASS" or lines[-1].strip() != "AGENT-EXIT=0")
+            exits = [row.strip() for row in lines[i+1:] if row.startswith("AGENT-EXIT=")]
+            return int(line.strip() != "TEST-PASS" or exits != ["AGENT-EXIT=0"])
     raise RuntimeError("Windows did not return a result")
 
 
