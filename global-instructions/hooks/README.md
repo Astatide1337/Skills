@@ -283,3 +283,10 @@ denying an action, so protocol tests are necessary but not sufficient. Direct
 Codex evidence does not establish T3 invocation or resumption. T3 registration
 and event coverage need their own integration tests. These examples do not
 authorize global installation or product changes.
+
+On Lestatide, the exact Desktop checkouts in `desktop_checks.py` have fallback
+commands when the project provides no standard entry point. The normal trusted
+path and timeout rules still apply. Fleet and personalAPI check documents and
+local links. Gitlab checks Python syntax only and needs a session snapshot or Git baseline
+for change tracking. Chalk runs ruler, engine, story, control and type checks
+inside the hook. Run the full renderer separately with `npm run check`. A green static check cannot establish runtime behavior.

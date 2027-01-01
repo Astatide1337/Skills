@@ -24,6 +24,8 @@ Choose by the result, not by the first verb. "Look into why login fails" ends in
 
 ## Rules in every runbook
 
+For self-contained answers with all facts supplied, check each output directly. Skip redundant lookups. Keep required runbook and implementation checks.
+
 1. **List what was asked.** Write the goal in one sentence and number each thing asked for, including asides. Later messages add to the list. It is the whole job: do all of it and nothing beside it.
 2. **Decide instead of asking.** Look it up, or take the option that is easiest to undo and say so in the reply. Ask only for the items under the runbook's "Ask first", all in one message, and keep working on the rest.
 3. **Try the risky part first.** Before a long build, download or batch, prove on one small real piece that the approach works.
