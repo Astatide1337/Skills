@@ -1,0 +1,22 @@
+name: agent-macos
+services:
+  macos:
+    image: dockurr/macos@sha256:08d1bcaac74ad44d548b7ce683b3dded083512d2a0d26416f9a620b763f8ea3d
+    pull_policy: never
+    labels:
+      agent.task: dockmac
+    environment:
+      VERSION: "15"
+      CPU_CORES: "4"
+      RAM_SIZE: "8G"
+      DISK_SIZE: "64G"
+      DISK_FMT: qcow2
+      ALLOCATE: "N"
+      NETWORK: slirp
+      WIDTH: "1024"
+      HEIGHT: "768"
+    devices: [/dev/kvm]
+    ports: ["127.0.0.1:8006:8006"]
+    volumes:
+      - ${HOME}/.local/share/agent-macos:/storage
+    stop_grace_period: 2m
