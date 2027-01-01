@@ -258,3 +258,12 @@ leaves them alone.
 The `scripts/agent-sessions` launcher uses the system or uv-managed Python 3.14
 and the installed script in `~/.agents/skills`. Install it as
 `~/.local/bin/agent-sessions` after checking both paths.
+
+### Optional headed dialog evaluation
+
+From a checkout with Playwright, Chrome, Firefox, WebKit and the laptop launcher,
+run `agent-screen --web python evals/dialog.py chrome` and repeat with `firefox`
+and `webkit`. Each run uses a new display. After loading a local fixture it
+disconnects the browser context, checks keyboard and touch at two widths and
+challenges focus, dismissal and overflow checks with planted defects.
+This covers browser engines and simulated touch, not native mobile apps or Safari.

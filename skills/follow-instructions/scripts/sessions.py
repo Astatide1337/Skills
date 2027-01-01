@@ -10,11 +10,13 @@ else:
     zstd = None
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("directory", type=Path, nargs="?", default=Path.cwd())
-parser.add_argument("--count", action="store_true", help="print total and compressed counts only")
+parser.add_argument("directory", type=Path, nargs="*", default=[Path.cwd()])
+parser.add_argument("--count", action="store_true", help="print total and compressed counts in argument order")
 args = parser.parse_args()
-total = compressed = 0
-cwd = str(args.directory.expanduser().resolve())
+if len(args.directory) > 1 and not args.count:
+    parser.error("multiple directories require --count")
+roots = [str(path.expanduser().resolve()) for path in args.directory]
+counts = {root: [0, 0] for root in roots}
 root = Path.home() / ".codex/sessions"
 if not root.is_dir():
     parser.error(f"missing {root}")
@@ -32,14 +34,17 @@ for path in sorted(root.rglob("*.jsonl*"), reverse=True):
             metadata = json.loads(stream.readline())
         if metadata["type"] != "session_meta":
             raise ValueError("missing session metadata")
-        if metadata["payload"]["cwd"] == cwd:
-            total += 1
-            compressed += path.suffix == ".zst"
+        cwd = metadata["payload"]["cwd"]
+        if cwd in counts:
+            counts[cwd][0] += 1
+            counts[cwd][1] += path.suffix == ".zst"
             if not args.count:
                 print(path)
     except (OSError, EOFError, ValueError, KeyError, TypeError, zstd.ZstdError if zstd else OSError) as error:
         print(f"{path.name}: {error}", file=sys.stderr)
         failed = True
 if args.count and not failed:
-    print(f"total={total} zst={compressed}")
+    for cwd in roots:
+        total, compressed = counts[cwd]
+        print(f"total={total} zst={compressed}")
 sys.exit(int(failed))

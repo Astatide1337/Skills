@@ -493,9 +493,17 @@ def check_repository(
         else ""
     )
     verify_ok = True
-    if command is None or current in state["passed"]:
+    # Identical trees can have different dependencies, trust or tools.
+    def fingerprint(tree):
+        return hashlib.sha256(json.dumps([key, tree, command]).encode()).hexdigest()
+
+    evidence = fingerprint(current)
+    if command is None:
+        verify_ok = None
+        notices.append(f"{root}: not verified; no verification command configured.")
+    elif evidence in state["passed"]:
         pass
-    elif current in state["given_up"]:
+    elif evidence in state["given_up"]:
         verify_ok = None
         notices.append(
             f"{root}: `{shown}` still fails on this unchanged tree; not rerun."
@@ -510,7 +518,7 @@ def check_repository(
         notices.append(f"{root}: `{shown}` not run; `{command[0]}` is not installed.")
     elif state["failed"].get(key, 0) >= MAX_FAILED_STOPS:
         verify_ok = False
-        state["given_up"].append(current)
+        state["given_up"].append(evidence)
         integrity = f"\n\n{rendered}" if weakened else ""
         if weakened and noted is not None:
             # The full report goes to the user here; later stops need not repeat it.
@@ -522,7 +530,17 @@ def check_repository(
     else:
         passed, output = run_verify(root, command)
         if passed:
-            state["passed"].extend([current, test_integrity.snapshot_tree(root)])
+            after = test_integrity.snapshot_tree(root)
+            if after != current:
+                # A report may be regenerated. Never exempt tracked inputs.
+                changes = test_integrity.changed_paths(root, current, after)
+                if any((old and old != new) or Path(new).name not in {"junit.xml", "lcov.info"}
+                       or git(root, "ls-files", "--", ":(literal)" + new) != ""
+                       for old, new in changes):
+                    passed = False
+                    output = "Verification changed the working tree. Check the final inputs again."
+        if passed:
+            state["passed"].extend({evidence, fingerprint(after)})
             state["failed"].pop(key, None)
         else:
             verify_ok = False

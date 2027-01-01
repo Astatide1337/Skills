@@ -100,6 +100,14 @@ class IntegrityTests(unittest.TestCase):
         self.assertIn(result.returncode, (0, 1), result.stderr)
         return result.returncode, json.loads(result.stdout)
 
+    def test_unrelated_content_never_opened(self):
+        repo = Repo(self.root, {"video.mp4": b"old"})
+        repo.write({"video.mp4": b"new", "notes.md": "notes"})
+        repo.commit("assets")
+        with patch.object(test_integrity, "blob", wraps=test_integrity.blob) as fetch:
+            test_integrity.compare(repo.path, repo.base, repo.head())
+            fetch.assert_not_called()
+
     def test_unchanged_tests_pass(self):
         repo = Repo(
             self.root, {"src/math.test.ts": JS_TESTS, "src/math.ts": "export {}\n"}
@@ -966,6 +974,49 @@ class StopHookTests(unittest.TestCase):
         result = self.hook("stop", repo)
         self.assertEqual(result.returncode, 0)
         self.assertIn("not installed", json.loads(result.stdout)["systemMessage"])
+
+    def test_changed_repository_without_a_command_is_unverified(self):
+        repo = Repo(self.root, {"app.py": "x = 0"})
+        self.hook("session-start", repo)
+        repo.write({"app.py": "x = 1"})
+        result = self.hook("stop", repo)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("not verified", result.stdout)
+
+    def test_same_tree_in_two_repos_requires_both_checks(self):
+        first = self.verifying_repo(0)
+        second = self.verifying_repo(0, name="other")
+        self.env["AGENT_VERIFY_CMD"] = 'test "$PWD" != "' + str(second.path) + '"'
+        self.hook("session-start", first)
+        self.hook("guard", first, tool_name="Edit", tool_input={"file_path": str(second.path / "app.py")})
+        for repo in (first, second):
+            repo.write({"app.py": "x = 1"})
+        self.assertEqual(self.hook("stop", first).returncode, 2)
+
+    def test_verify_rewriting_an_input_does_not_certify_the_new_tree(self):
+        repo = self.verifying_repo(0)
+        self.env["AGENT_VERIFY_CMD"] = "grep -q good app.py && echo broken >app.py"
+        self.hook("session-start", repo)
+        repo.write({"app.py": "good"})
+        first, second = self.stops(repo, 2)
+        self.assertEqual(first.returncode, 2)
+        self.assertIn("changed", first.stderr)
+        self.assertEqual(second.returncode, 2)
+
+    def test_tracked_report_is_still_an_input(self):
+        repo = self.verifying_repo(0, {"junit.xml": "original"})
+        self.env["AGENT_VERIFY_CMD"] = "echo changed >junit.xml"
+        self.hook("session-start", repo)
+        repo.write({"app.py": "x = 1"})
+        self.assertEqual(self.hook("stop", repo).returncode, 2)
+
+    def test_new_command_requires_a_fresh_pass(self):
+        repo = self.verifying_repo(0)
+        self.hook("session-start", repo)
+        repo.write({"app.py": "x = 1"})
+        self.assertEqual(self.hook("stop", repo).returncode, 0)
+        self.env["AGENT_VERIFY_CMD"] = "exit 1"
+        self.assertEqual(self.hook("stop", repo).returncode, 2)
 
     def test_untrusted_paths_are_not_executed(self):
         repo = self.verifying_repo(1)

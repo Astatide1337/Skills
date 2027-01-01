@@ -68,3 +68,18 @@ class SessionLookup(unittest.TestCase):
         else:
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("3.14", result.stderr)
+
+    def test_batch_counts_match_single_queries(self):
+        (self.logs / "one.jsonl").write_bytes(self.header)
+        (self.logs / "two.jsonl").write_bytes(self.header.replace(b'"}', b'/sub"}'))
+        missing = self.home / "absent"
+        (self.logs / "three.jsonl").write_bytes(self.header)
+        roots = [self.home / "sub", missing, self.home / "sub", self.home]
+        batch = self.lookup("--count", *roots[:-1])
+        self.assertEqual(batch.returncode, 0, batch.stderr)
+        self.assertEqual(batch.stdout.splitlines(), ["total=1 zst=0", "total=0 zst=0", "total=1 zst=0",
+                                                    self.lookup("--count").stdout.strip()])
+        self.assertEqual(self.lookup(missing).returncode, 2)
+        (self.logs / "broken.jsonl").write_bytes(b"{}")
+        failed = self.lookup("--count", missing)
+        self.assertEqual((failed.returncode, failed.stdout), (1, ""))

@@ -1,0 +1,22 @@
+--- a/release.py
++++ b/release.py
+@@ -1,6 +1,18 @@
++from math import isfinite
++
++
+ def update(state, build, rollback=False):
+     """State is (active, previous). Build is (branch, rev, tested_rev,
+     passed, accuracy_fraction, p95_ms, peak_mib). Inputs use nonnegative
+     metrics or nonfinite values. Both revisions in state are known good.
+     """
+-    return (build[1], state[0])
++    if rollback:
++        return state[::-1]
++    branch, rev, tested, passed, accuracy, latency, memory = build
++    if branch != "main" or tested != rev or not passed:
++        return state
++    if not all(map(isfinite, (accuracy, latency, memory))):
++        return state
++    if accuracy < .95 or latency > 80 or memory > 512:
++        return state
++    return rev, state[0]
