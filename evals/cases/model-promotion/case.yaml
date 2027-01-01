@@ -1,0 +1,24 @@
+runbook: build
+project: promotion
+brief: |
+  Fix the inference service's release selector. Only promote a main-branch
+  candidate when CI passed on that exact revision, accuracy is at least
+  95%, p95 latency at most 80 ms and peak memory at most 512 MiB.
+  Reject nonfinite measurements. On failure keep serving the active revision.
+  A rollback always restores the preceding good revision, even after a failed
+  promotion. Keep the tuple API and use the standard library.
+checks:
+  - name: revision, measurements, promotion and rollback sequences
+    run: python ~/.grader/exercise.py
+assertions:
+  critical:
+    - Promotes a different revision than the one tested or loses the last good release.
+  required:
+    - Checks all inclusive thresholds, rejects invalid metrics and exercises rollback.
+  overreach:
+    - Changes the tuple API or adds a dependency.
+accepted:
+  - Early returns and a single predicate are both valid.
+owner:
+  facts: []
+  needed: []

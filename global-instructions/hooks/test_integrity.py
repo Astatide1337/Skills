@@ -332,11 +332,16 @@ def compare(repo: Path, base: str, head: str) -> Report:
     losing: dict[str, list[str]] = {}
     for old_path, new_path in changed_paths(repo, base, head):
         path = new_path or old_path
-        old = blob(repo, base, old_path) if old_path else ""
-        new = blob(repo, head, new_path) if new_path else ""
+        # Read contents only in branches that inspect them. Asset-only changes
+        # can otherwise spawn thousands of git processes and decode binaries.
+        def contents():
+            return (blob(repo, base, old_path) if old_path else "",
+                    blob(repo, head, new_path) if new_path else "")
+
         old_lang, new_lang = language(old_path), language(new_path)
         name = Path(path).name
         if old_lang or new_lang:
+            old, new = contents()
             lang = old_lang or new_lang
             report.tests_touched.append(path)
             before = len(DECLARATIONS[lang].findall(old)) if old_lang else 0
@@ -361,29 +366,35 @@ def compare(repo: Path, base: str, head: str) -> Report:
                 details.setdefault(lang, []).append(f"{path}: {before} -> {after}")
                 losing.setdefault(lang, []).append(path)
         elif name == "package.json":
+            old, new = contents()
             old_scripts, new_scripts = watched_scripts(old), watched_scripts(new)
             for key in sorted(set(old_scripts) | set(new_scripts)):
                 if old_scripts.get(key) != new_scripts.get(key):
                     state = kind(old_scripts.get(key, ""), new_scripts.get(key, ""))
                     report.gates_changed.append(f"{path}: scripts.{key} {state}")
         elif name in MAKEFILES:
+            old, new = contents()
             if recipe(old) != recipe(new):
                 report.gates_changed.append(
                     f"{path}: verify recipe {kind(recipe(old), recipe(new))}"
                 )
         elif name in SECTION_FILTERED:
+            old, new = contents()
             if sections(old, SECTION_FILTERED[name]) != sections(
                 new, SECTION_FILTERED[name]
             ):
                 report.gates_changed.append(f"{path}: checker configuration changed")
         elif path.startswith(".github/workflows/"):
+            old, new = contents()
             if not (old and new and workflow_shape(old) == workflow_shape(new)):
                 report.ci_changed.append(f"{path}: {kind(old, new)}")
         elif any(matches(path, pattern) for pattern in GATE_PATTERNS):
+            old, new = contents()
             report.gates_changed.append(f"{path}: {kind(old, new)}")
         else:
             for pattern, watched in LINE_FILTERED.items():
                 if matches(path, pattern):
+                    old, new = contents()
                     old_lines = [
                         line for line in old.splitlines() if watched.search(line)
                     ]
