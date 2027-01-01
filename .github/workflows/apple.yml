@@ -14,6 +14,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Select newest stable Xcode 27
+        run: |
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import re
+          from pathlib import Path
+          versions = {}
+          for app in Path("/Applications").glob("Xcode_27*.app"):
+              match = re.fullmatch(r"Xcode_(27(?:\.\d+)*)\.app", app.resolve().name)
+              if match:
+                  versions[tuple(map(int, match[1].split(".")))] = app.resolve()
+          print(f"DEVELOPER_DIR={versions[max(versions)]}/Contents/Developer")
+          PY
       - name: Report Apple platform versions
         run: |
           sw_vers
