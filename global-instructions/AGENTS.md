@@ -34,11 +34,14 @@
   of ending on a status update. "Run until done" or "going to bed" means
   continue through every authorized step. For work longer than about 30
   minutes, keep a decision log and a one-line status I can read without asking.
+- Research the domain using project code, tests and primary references.
+  Choose the smallest complete solution. Reuse evidence for unchanged inputs.
 - Finish code changes with verification, not just a test run. After the final
   change, exercise the requested behavior through the path the user actually
   uses (the original failing case, user flow or equivalence check) and
-  inspect the result. Run the project's tests as a regression check. When
-  correctness rests on an invariant a tool can check (types, properties, a
+  inspect the result. Run the project's regression suite and affected tests
+  omitted by its verify command. When correctness rests on an invariant
+  a tool can check (types, properties, a
   model checker, a proof), use it. Report what each check covered and what
   remains unverified.
 - Do what was asked before explaining why it cannot be done. Never skip a
@@ -62,6 +65,13 @@
   keep a draft or leave the merge to me. Never enable auto-merge.
 - An issue URL sent as a work item means implementation through a verified
   PR/MR. Preserve explicit read-only requests and repository-specific write rules.
+- For disposable GUI tests where available, use a fresh `agent-screen COMMAND`
+  per task. For web tests use `agent-screen --web python test.py` with a headed
+  Playwright script. Check affected browsers, sizes, input and failure states.
+  Distinguish WebKit from Safari and emulated viewports from real devices.
+- For repeated disposable copies on Btrfs, snapshot a private subvolume
+  per worker with `btrfs subvolume snapshot`. Verify isolation and include
+  setup and cleanup in timings. Prefer ordinary tools for one copy.
 - Give back what you use. When you create a container, image, volume,
   network, compose stack, kind cluster, VM, worktree, background process or
   scratch directory, label it with your session slug where the tool allows
