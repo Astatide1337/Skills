@@ -267,6 +267,40 @@ def watched_scripts(text: str) -> dict:
     return seen
 
 
+def additive_verify(repo: Path, base: str, head: str, path: str, old: dict, new: dict) -> bool:
+    """Allow chaining existing checks, never infer equivalence of arbitrary shell."""
+    prior = old.get("verify", "")
+    current = new.get("verify", "")
+    if current == prior or not current or any(key in new for key in ("preverify", "postverify")):
+        return False
+    if prior:
+        if not current.startswith(prior + " && "):
+            return False
+    else:
+        # npm takes precedence over Make/Just. A new entry point cannot hide one.
+        parent = Path(path).parent
+        names = [":(literal)" + str(parent / name) for name in MAKEFILES]
+        if any(git(repo, "ls-tree", tree, "--", *names) for tree in (base, head)):
+            return False
+
+    checks = set()
+    for part in current.split(" && "):
+        if part == "npm test":
+            name = "test"
+        elif part == "npm run lint -- --max-warnings=0":
+            name = "lint"
+        elif part.startswith("npm run "):
+            name = part[8:]
+        else:
+            return False
+        if (not re.fullmatch(r"(?:test|lint|check|typecheck|format:check)(?::[a-z0-9_-]+)*", name)
+                or name in checks or not old.get(name) or old[name] != new.get(name)):
+            return False
+        checks.add(name)
+    required = {"lint", "test", "typecheck", "format:check", "check"} & old.keys()
+    return bool(prior) or bool(required and required <= checks)
+
+
 def recipe(text: str, target: str = "verify") -> str:
     """A make/just target's recipe plus the recipes of its prerequisites."""
     blocks: dict[str, tuple[str, str]] = {}
@@ -369,6 +403,8 @@ def compare(repo: Path, base: str, head: str) -> Report:
             old, new = contents()
             old_scripts, new_scripts = watched_scripts(old), watched_scripts(new)
             for key in sorted(set(old_scripts) | set(new_scripts)):
+                if key == "verify" and additive_verify(repo, base, head, path, old_scripts, new_scripts):
+                    continue
                 if old_scripts.get(key) != new_scripts.get(key):
                     state = kind(old_scripts.get(key, ""), new_scripts.get(key, ""))
                     report.gates_changed.append(f"{path}: scripts.{key} {state}")

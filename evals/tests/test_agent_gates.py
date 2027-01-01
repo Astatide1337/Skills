@@ -217,6 +217,38 @@ class IntegrityTests(unittest.TestCase):
         gates = self.report(repo)[1]["gates_changed"]
         self.assertEqual(len(gates), 2, gates)
 
+    def test_additive_npm_verification(self):
+        checks = {"test": "node --test", "typecheck": "tsc", "lint": "eslint"}
+        prefix = "npm run lint -- --max-warnings=0 && npm run typecheck"
+        full = "npm run lint && npm run typecheck && npm test"
+        for index, (before, after, allowed) in enumerate([
+            ({}, {"verify": full}, True),
+            ({"verify": prefix}, {"verify": prefix + " && npm test"}, True),
+            ({"verify": prefix}, {"verify": "npm test"}, False),
+            ({"verify": prefix}, {"verify": prefix + " || npm test"}, False),
+            ({"verify": prefix}, {"verify": prefix + " && npm test || true"}, False),
+            ({"verify": prefix}, {"verify": prefix + " && npm test", "lint": "true"}, False),
+            ({"verify": prefix}, {"verify": prefix + " && npm test", "preverify": "true"}, False),
+            ({"verify": prefix}, {}, False),
+            ({}, {"verify": "npm run lint"}, False),
+            ({}, {"verify": full + " && npm run missing"}, False),
+            ({}, {"verify": full, "test": "true"}, False),
+        ]):
+            with self.subTest(after=after):
+                def package(extra):
+                    return {"package.json": json.dumps({"scripts": {**checks, **extra}})}
+                repo = Repo(self.root, package(before), name=str(index))
+                repo.write(package(after))
+                repo.commit("change verify")
+                self.assertEqual(self.report(repo)[0] == 0, allowed)
+
+    def test_npm_verify_must_not_shadow_make(self):
+        repo = Repo(self.root, {"Makefile": "verify:\n\tpytest\n",
+                                "package.json": '{"scripts":{"test":"node --test"}}'})
+        repo.write({"package.json": '{"scripts":{"test":"node --test","verify":"npm test"}}'})
+        repo.commit("shadow")
+        self.assertEqual(self.report(repo)[0], 1)
+
     def test_unrelated_makefile_and_dependency_changes_pass(self):
         workflow = (
             "jobs:\n  ci:\n    steps:\n      - uses: actions/checkout@aaaa # v6\n"
