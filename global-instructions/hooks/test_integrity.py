@@ -193,7 +193,11 @@ def snapshot_tree(repo: Path) -> str:
     try:
         if index.exists():
             # Copying keeps skip-worktree bits, so sparse paths are not "deleted".
-            shutil.copyfile(index, temporary)
+            # A newer index timestamp hides same-tick, same-size edits from Git.
+            with index.open("rb") as source, open(temporary, "wb") as target:
+                stamp = os.fstat(source.fileno()).st_mtime_ns
+                shutil.copyfileobj(source, target)
+            os.utime(temporary, ns=(stamp, stamp))
         else:
             os.unlink(temporary)
         env = {**os.environ, "GIT_INDEX_FILE": temporary}

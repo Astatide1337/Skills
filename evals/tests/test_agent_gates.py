@@ -1007,6 +1007,24 @@ class StopHookTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn("not installed", json.loads(result.stdout)["systemMessage"])
 
+    def test_same_tick_edit_survives_a_later_snapshot(self):
+        repo = Repo(self.root, {"app.py": "x = 0"})
+        git(repo.path, "config", "core.checkStat", "minimal")
+        git(repo.path, "config", "core.trustctime", "false")
+        source = repo.path / "app.py"
+        index = repo.path / ".git/index"
+        tick = int(time.time()) - 10
+        os.utime(source, (tick, tick))
+        git(repo.path, "add", "app.py")
+        os.utime(index, (tick, tick))
+        original = index.read_bytes()
+        before = test_integrity.snapshot_tree(repo.path)
+        repo.write({"app.py": "x = 1"})
+        os.utime(source, (tick, tick))
+        self.assertNotEqual(before, test_integrity.snapshot_tree(repo.path))
+        self.assertEqual(index.read_bytes(), original)
+        self.assertEqual(index.stat().st_mtime, tick)
+
     def test_changed_repository_without_a_command_is_unverified(self):
         repo = Repo(self.root, {"app.py": "x = 0"})
         self.hook("session-start", repo)
