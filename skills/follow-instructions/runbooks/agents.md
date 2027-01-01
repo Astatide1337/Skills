@@ -5,7 +5,7 @@
 **The owner gets** one targeted change and evidence that behavior improved.
 
 ## Read first
-- Check actual calls. For T3 latency run `python3 -I scripts/t3_latency.py` from this skill. Default to this thread. If the provider omits its ID, pass the known `--thread THREAD_ID`. Use `--all` only for a history audit. Separate human waits, failures and overlapping calls.
+- Check actual calls. For T3 latency run `python3 -I scripts/t3_latency.py` from this skill. Default to this thread. If the provider omits its ID, pass the known `--thread THREAD_ID`. Use `--all` only for a history audit. Use `--overlap` for one thread. Time with no other tool running can include reasoning and human waits. Delegate only independent work or required review.
 - The runbook it was using. Decide whether it was missing, ignored or wrong.
 
 ## Steps

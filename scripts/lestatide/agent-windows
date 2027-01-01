@@ -1,0 +1,69 @@
+#!/usr/bin/python3 -I
+"""Run a trusted, self-contained PowerShell check in a fresh offline Windows VM."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("script", type=Path)
+    args = parser.parse_args()
+    source = args.script.read_bytes()
+    base = Path.home() / ".local/share/agent-windows"
+    tools = Path.home() / ".local/opt/agent-virt/usr"
+    env = dict(os.environ, LD_LIBRARY_PATH=f"{tools}/lib:{tools}/lib/swtpm",
+               QEMU_MODULE_DIR=str(tools / "lib/qemu"))
+    os.umask(0o077)
+    with tempfile.TemporaryDirectory(prefix="agent-windows-", dir="/var/tmp") as tmp:
+        def run(tool, *cmd):
+            subprocess.run([tools / "bin" / tool, *cmd], cwd=tmp, env=env, check=True,
+                           timeout=600, stdout=subprocess.DEVNULL)
+
+        work = Path(tmp)
+        (work / "input").mkdir()
+        (work / "input/test.ps1").write_bytes(source)
+        run("xorriso", "-as", "mkisofs", "-quiet", "-J", "-o", "input.iso", "input")
+        run("qemu-img", "create", "-f", "qcow2", "-F", "qcow2", "-b", base / "base.qcow2", "disk")
+        shutil.copyfile(base / "vars.fd", work / "vars.fd")
+        shutil.copytree(base / "tpm", work / "tpm")
+        with subprocess.Popen([tools / "bin/swtpm", "socket", "--tpm2", "--tpmstate", "dir=tpm",
+                               "--ctrl", "type=unixio,path=tpm.sock"], cwd=tmp, env=env) as tpm:
+            try:
+                for _ in range(100):
+                    if (work / "tpm.sock").is_socket():
+                        break
+                    if tpm.poll() is not None:
+                        raise RuntimeError("TPM failed")
+                    time.sleep(.05)
+                run("qemu-system-x86_64", "-L", tools / "share/qemu", "-machine",
+                    "q35,accel=kvm,smm=on", "-global", "driver=cfi.pflash01,property=secure,value=on",
+                    "-cpu", "host", "-smp", "4", "-m", "8192", "-no-user-config",
+                    "-nic", "none", "-display", "none", "-vga", "std", "-rtc", "base=localtime",
+                    "-serial", "file:serial.log", "-chardev", "socket,id=tpm,path=tpm.sock",
+                    "-tpmdev", "emulator,id=emu,chardev=tpm", "-device", "tpm-tis,tpmdev=emu",
+                    "-drive", "if=pflash,format=raw,unit=0,readonly=on,file=" +
+                    str(tools / "share/edk2/x64/OVMF_CODE.secboot.4m.fd"),
+                    "-drive", "if=pflash,format=raw,unit=1,file=vars.fd",
+                    "-drive", "file=disk,format=qcow2,if=ide,index=0",
+                    "-drive", "file=input.iso,media=cdrom,index=1,readonly=on")
+            finally:
+                tpm.terminate()
+        lines = (work / "serial.log").read_text(errors="replace").splitlines()
+        for i, line in enumerate(lines):
+            if line.strip() in ("TEST-PASS", "TEST-FAIL"):
+                print(*lines[i:], sep="\n")
+                return int(line.strip() != "TEST-PASS")
+        raise RuntimeError("Windows did not return a result")
+
+
+if __name__ == "__main__":
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda *_: sys.exit(125))
+    sys.exit(main())
