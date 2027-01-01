@@ -1,0 +1,48 @@
+#!/usr/bin/python3 -I
+"""Set local build defaults once at launch. Never resize or kill existing jobs."""
+import os
+from pathlib import Path
+import sys
+
+
+def concurrency(other_builds, available_mib, stall_percent, cpus):
+    # Leave four hardware threads for the desktop. Budget a GiB per worker
+    # after a 3 GiB reserve. These are starting estimates, not memory limits.
+    share = max(1, (cpus - 4) // (other_builds + 1))
+    memory = max(1, (available_mib - 3072) // (1024 * (other_builds + 1)))
+    return min(share, memory, 4 if stall_percent >= 3 else 12)
+
+
+def defaults():
+    active = 0
+    for f in Path('/proc').glob('[0-9]*/comm'):
+        try:
+            if f.stat().st_uid == os.getuid() and f.read_text().strip() in {'cargo', 'ninja', 'make'}:
+                active += 1
+        except OSError:
+            continue
+    available = next(int(line.split()[1]) // 1024 for line in Path('/proc/meminfo').read_text().splitlines()
+                     if line.startswith('MemAvailable:'))
+    stall = next(float(line.split()[1].split('=')[1]) for line in Path('/proc/pressure/memory').read_text().splitlines()
+                 if line.startswith('full '))
+    return concurrency(active, available, stall, len(os.sched_getaffinity(0)))
+
+
+def main(args):
+    if not args or args[0] not in ('cargo', 'cmake'):
+        sys.exit('usage: agent-build cargo ... | agent-build cmake ...')
+    jobs = str(defaults())
+    if args[0] == 'cargo':
+        os.environ.setdefault('CARGO_BUILD_JOBS', jobs)
+    else:
+        os.environ.setdefault('CMAKE_BUILD_PARALLEL_LEVEL', jobs)
+        for lang in ('C', 'CXX'):
+            os.environ.setdefault('CMAKE_' + lang + '_COMPILER_LAUNCHER', '/home/sohamb/.local/bin/sccache')
+    os.environ.setdefault('SCCACHE_SERVER_UDS', '/home/sohamb/.local/state/lesta-sccache.sock')
+    os.environ.setdefault('SCCACHE_CACHE_SIZE', '3G')
+    os.environ.setdefault('SCCACHE_IDLE_TIMEOUT', '300')
+    os.execvp(args[0], args)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

@@ -1,0 +1,62 @@
+#!/usr/bin/bash
+# Start one disposable X11 display per command. Trusted jobs only, same Unix account.
+set -euo pipefail
+if (( $# == 0 )); then
+    echo "usage: agent-screen [--web] COMMAND [ARG ...]   (temporary HOME, current directory, 2h limit)" >&2
+    exit 2
+fi
+export XDG_RUNTIME_DIR="/run/user/$UID" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$UID/bus"
+web=()
+if [[ $1 == --web ]]; then
+    shift
+    (( $# )) || exit 2
+    web=("PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright" "PYTHONPATH=$(/usr/bin/python -m site --user-site)" "PYTHONDONTWRITEBYTECODE=1")
+fi
+unit=agent-screen-$(cat /proc/sys/kernel/random/uuid)
+tools=$(dirname "$(readlink -f "$0")")/../lib/agent-screen
+exec /usr/bin/systemd-run --user --quiet --slice-inherit --collect --wait --pipe --same-dir \
+    --unit="$unit" --description="Disposable X11 task" --expand-environment=no \
+    -p "RuntimeDirectory=$unit" -p RuntimeDirectoryMode=0700 -p UMask=0077 \
+    -p RuntimeMaxSec=2h -p TimeoutStopSec=5s \
+    /usr/bin/env -i HOME="$XDG_RUNTIME_DIR/$unit" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR/$unit" \
+    "${web[@]}" PATH=/usr/bin:/bin LANG=C.UTF-8 GIT_CONFIG_GLOBAL="$HOME/.gitconfig" GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb XDG_SESSION_TYPE=x11 \
+    /usr/bin/bash -c '
+set -euo pipefail
+export TMPDIR="$HOME" XAUTHORITY="$HOME/authority"
+# Avoid both reserved desktop numbers and old socket files. Never ask Xvfb to auto-select.
+for ((i=0; i<32; ++i)); do
+    n=$((20000 + RANDOM))
+    [[ ! -e /tmp/.X11-unix/X$n && ! -e /tmp/.X$n-lock ]] || continue
+    export DISPLAY=:$n
+    break
+done
+: "${DISPLAY:?No free display}"
+touch "$XAUTHORITY"
+printf "add %s . %s\n" "$DISPLAY" "$(mcookie)" | xauth source -
+Xvfb "$DISPLAY" -auth "$XAUTHORITY" -screen 0 1440x900x24 -nolisten tcp -noreset 2>"$HOME/xserver.log" &
+server=$!
+trap "kill $server 2>/dev/null || true; wait $server || true" EXIT
+for ((i=0; i<100; ++i)); do
+    kill -0 "$server" || { cat "$HOME/xserver.log" >&2; exit 1; }
+    if [[ -S /tmp/.X11-unix/X$n ]] && xprop -root >/dev/null 2>&1; then
+        [[ $(cat "/tmp/.X$n-lock") -eq $server ]] || exit 1
+        export PATH="$1:$2:/usr/bin" LD_LIBRARY_PATH="$1"
+        # systemd-run can die before the service. End the service if its caller goes away.
+        if [[ -n ${PLAYWRIGHT_BROWSERS_PATH:-} ]]; then export LD_LIBRARY_PATH="$1:$1/web"; fi
+        client=$3
+        shift 3
+        kill -0 "$client" || exit 125
+        /usr/bin/tail --pid="$client" -s .2 -f /dev/null >/dev/null &
+        watcher=$!
+        /usr/bin/env --default-signal=INT,QUIT /usr/bin/dbus-run-session -- "$@" <&0 &
+        task=$!
+        rc=0
+        wait -n -p finished "$watcher" "$task" "$server" || rc=$?
+        [[ $finished == "$task" ]] || exit 125
+        exit "$rc"
+    fi
+    sleep .03
+done
+echo "Xvfb did not start" >&2
+exit 1
+' agent-screen "$tools" "$PATH" "$$" "$@"

@@ -5,14 +5,14 @@
 **The owner gets** one targeted change and evidence that behavior improved.
 
 ## Read first
-- The sessions where the behavior went wrong. Read what the agent did, not only what it said.
+- Check actual calls. For T3 latency run `python3 -I scripts/t3_latency.py` from this skill. Default to this thread. Use `--all` only for a history audit. Separate human waits, failures and overlapping calls.
 - The runbook it was using. Decide whether it was missing, ignored or wrong.
 
 ## Steps
 1. Write the failure in one sentence with its session: "said done without opening the page".
 2. Choose the lowest place that prevents it: a test, lint, hook or default first; then one line in one runbook; then the shared rules; a new skill last.
 3. Reproduce it with a small eval case that fails today.
-4. Make one change. Sharpen or replace an existing line before you add one. When you add a line, look for one to remove.
+4. Put reusable tools and instructions in Skills. Replace redundant rules. Keep host dependencies local.
 5. Run the case at least three times with and without the change, on the models the owner uses. Run the runbook's other cases too.
 6. Keep the change only if the failure rate drops and nothing else gets worse.
 7. When copying someone else's idea, name the failure of ours it fixes. If there is none, leave it out.

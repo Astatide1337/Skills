@@ -240,3 +240,20 @@ suite, including the runner event parsers and every case's hidden checks.
 
 Review rules live in [AGENTS.md](AGENTS.md); `CLAUDE.md` and `REVIEW.md` import
 them for their respective review tools.
+
+### Local agent tools
+
+For T3 timing, run `python3 -I scripts/t3_latency.py` from the installed
+`follow-instructions` skill. It reads the current thread in the local v2 database
+and prints tool names and elapsed seconds. Use `--help` for column order and
+`--all` for a full history scan. Calls overlap and include waits.
+
+The Lestatide sources in `scripts/lestatide/` and `global-instructions/lestatide.md`
+are host-specific. Compare them with the installed commands in `~/.local/bin`
+and the local instruction suffix before replacing anything. The launchers
+assume Lestatide's paths, user systemd, cache, and X11 runtime. Catalog sync
+leaves them alone.
+
+The `scripts/agent-sessions` launcher uses the system or uv-managed Python 3.14
+and the installed script in `~/.agents/skills`. Install it as
+`~/.local/bin/agent-sessions` after checking both paths.

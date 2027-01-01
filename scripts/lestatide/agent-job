@@ -1,0 +1,56 @@
+#!/usr/bin/bash
+# Run disposable foreground jobs. Private temp trees, not a security sandbox.
+set -euo pipefail
+if (( $# == 0 )); then echo "usage: agent-job COMMAND [ARGS...]" >&2; exit 2; fi
+case "$(pwd -P)/" in /tmp/*|/var/tmp/*) echo 'Start in the checkout. The job gets private temp directories.' >&2; exit 2;; esac
+export XDG_RUNTIME_DIR="/run/user/$UID" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$UID/bus"
+unit="agent-job-$(cat /proc/sys/kernel/random/uuid)"
+# Include tools that hard-code /tmp. Keep the caller PID as the watchdog target.
+disk_tmp=$(/usr/bin/mktemp -d /var/tmp/agent-job-XXXXXXXXXX)
+cleanup() {
+  # Restore traversal on directories only. Never chmod linked files.
+  /usr/bin/find -P "$disk_tmp" -xdev -type d ! -perm -0700 -exec /usr/bin/chmod u+rwx -- {} \;
+  /usr/bin/rm -rf --one-file-system -- "$disk_tmp"
+}
+trap cleanup EXIT
+cancel() {
+  trap '' INT TERM HUP
+  /usr/bin/systemctl --user stop "$unit.service" 2>/dev/null || true
+  exit "$1"
+}
+trap 'cancel 130' INT
+trap 'cancel 143' TERM
+trap 'cancel 129' HUP
+/usr/bin/systemd-run --user --quiet --slice-inherit --collect --wait --pipe --same-dir \
+  --unit="$unit" --description="Disposable agent job" --expand-environment=no \
+  -p BindPaths="$disk_tmp:/tmp" -p PrivateTmp=yes -p UMask=0077 -p RuntimeMaxSec=2h -p TimeoutStopSec=5s \
+  -p MemoryHigh=6G -p MemoryMax=8G -p MemorySwapMax=2G \
+  /usr/bin/env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 TMPDIR=/var/tmp \
+  SCCACHE_SERVER_UDS=/var/tmp/sccache.sock SCCACHE_DIR=/var/tmp/sccache SCCACHE_CACHE_SIZE=1G \
+  CARGO_TARGET_DIR=/var/tmp/target AGENT_JOB_ID="$unit" /usr/bin/bash -c '
+set -euo pipefail
+client=$1
+shift
+kill -0 "$client" || exit 125
+/usr/bin/tail --pid="$client" -s .2 -f /dev/null >/dev/null &
+watcher=$!
+# The two directories are private mounts for this unit. Bound scratch growth.
+(
+  while sleep 30; do
+    used=$(/usr/bin/du -scxBM /tmp /var/tmp 2>/dev/null | tail -1 | cut -dM -f1) || true
+    [[ $used =~ ^[0-9]+$ ]] || continue
+    if (( used > 10240 )); then
+        echo "Disposable scratch exceeded 10 GiB" >&2
+        exit 1
+    fi
+  done
+) </dev/null &
+budget=$!
+/usr/bin/env --default-signal=INT,QUIT -- "$@" <&0 &
+task=$!
+rc=0
+wait -n -p finished "$watcher" "$budget" "$task" || rc=$?
+[[ $finished == "$task" ]] || exit 125
+exit "$rc"
+' agent-job "$$" "$@" <&0 &
+wait "$!"
