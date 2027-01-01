@@ -282,3 +282,14 @@ build tools 36.0.0). Use the printed directory's `shipping.apk` on a disposable
 emulator. In T3 Device open `local.evidence.dialogtest`, edit City, close and
 reopen. Check focus returns to Edit and the value survives. Remove the package
 and printed directory. This checks WebView, not a native Safari or Chrome app.
+
+### Apple checks
+
+For a Linux UIKit compatibility smoke test run `bash evals/platform/isim.sh`
+with [isim 0.36.0](https://github.com/kolabs-dev/isim/releases/tag/v0.36.0)
+and clang/lld 21 or newer. This compiles Objective-C, dispatches a button
+action and checks the text field. It uses disposable data and no Swift install.
+For actual Apple runtimes use **Actions → Apple verification → Run workflow**
+on the tested Skills revision. It checks AppKit, Safari and UIKit on an iOS
+Simulator. Changes under `evals/platform` also trigger it on owner PRs.
+These are infrastructure checks. Test the application's own source separately.

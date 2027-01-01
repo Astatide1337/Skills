@@ -1,0 +1,33 @@
+name: Apple verification
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['evals/platform/**', '.github/workflows/apple.yml']
+permissions:
+  contents: read
+jobs:
+  apple:
+    if: github.actor == 'Astatide1337' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: AppKit on macOS
+        working-directory: evals/platform/apple
+        run: swift test
+      - name: Safari on macOS
+        if: success() || failure()
+        run: |
+          sudo safaridriver --enable
+          python3 evals/platform/safari.py
+      - name: UIKit on iOS Simulator
+        if: success() || failure()
+        working-directory: evals/platform/apple
+        run: |
+          set -eo pipefail
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+          xcodebuild test -project HostedEditor.xcodeproj -scheme HostedEditor -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.5' -parallel-testing-enabled NO

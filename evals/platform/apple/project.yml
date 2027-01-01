@@ -1,0 +1,31 @@
+name: HostedEditor
+settings:
+  base:
+    GENERATE_INFOPLIST_FILE: YES
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+targets:
+  Editor:
+    type: application
+    platform: iOS
+    sources: [Host.swift, Sources/Editor]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: local.skills.Editor
+  EditorTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/EditorTests]
+    dependencies:
+      - target: Editor
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: local.skills.EditorTests
+      TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Editor.app/Editor"
+      BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  HostedEditor:
+    build:
+      targets:
+        Editor: all
+    test:
+      targets:
+        - EditorTests
