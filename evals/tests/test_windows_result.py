@@ -14,5 +14,7 @@ class WindowsResult(unittest.TestCase):
             self.assertEqual(result(["TEST-PASS "]), 1)
             self.assertEqual(result(["TEST-PASS ", "AGENT-EXIT=7"]), 1)
             self.assertEqual(result(["TEST-FAIL ", "AGENT-EXIT=0"]), 1)
+            self.assertEqual(result(["TEST-PASS", "AGENT-EXIT=0", "Shutdown completed!"]), 0)
+            self.assertEqual(result(["TEST-PASS", "AGENT-EXIT=7", "AGENT-EXIT=0"]), 1)
             with self.assertRaises(RuntimeError):
                 result(["firmware"])
