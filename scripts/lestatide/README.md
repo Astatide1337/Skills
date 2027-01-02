@@ -12,7 +12,7 @@
   expired evaluation with authorized media or a licensed image. Install windows-worker.cmd in the test account Startup folder. The guest must
   run test.ps1 from CD on login, send TEST-PASS or TEST-FAIL followed by output
   to COM1, then shut down. Keep the base private and offline.
-- Use T3 Device `Local_API_37_2` (Android 17, API 37.2, Google APIs x86_64) for local Android tests.
+- Use T3 Device `android-17` (Android 17, API 37.2, Google APIs x86_64) for local Android tests.
 - Use Apple verification on xcode-27 for macOS 27, Safari and the latest available iPhone 18 Pro simulator runtime on that runner. Check versions in the run logs. The local Dockur macOS 15 guest is persistent and shared. Use only on a
   separately authorized host. It has outbound network access. If
   `docker inspect -f "{{.State.Running}}" agent-macos-macos-1` prints true,
