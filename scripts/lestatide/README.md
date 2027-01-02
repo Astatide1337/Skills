@@ -12,10 +12,7 @@
   expired evaluation with authorized media or a licensed image. Install windows-worker.cmd in the test account Startup folder. The guest must
   run test.ps1 from CD on login, send TEST-PASS or TEST-FAIL followed by output
   to COM1, then shut down. Keep the base private and offline.
-- Default to T3 Device Local_API_37_2 (Android 17, Google APIs x86_64). Choose older devices for compatibility checks.
-- Run `agent-android` in a task terminal for a fresh Docker Android 14 emulator.
-  Analytics are disabled. Each run uses its own internal Docker network without internet access. Use the printed transport for builds and instrumentation tests.
-  Stop the launcher when done. For interactive tests select that transport in T3 Device. Use Local_API_35 for Android 15.
+- Use T3 Device `Local_API_37_2` (Android 17, API 37.2, Google APIs x86_64) for local Android tests.
 - Use Apple verification on xcode-27 for macOS 27, Safari and the latest available iPhone 18 Pro simulator runtime on that runner. Check versions in the run logs. The local Dockur macOS 15 guest is persistent and shared. Use only on a
   separately authorized host. It has outbound network access. If
   `docker inspect -f "{{.State.Running}}" agent-macos-macos-1` prints true,
